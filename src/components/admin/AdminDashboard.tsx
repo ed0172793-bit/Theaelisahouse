@@ -142,7 +142,7 @@ export function AdminDashboard({
                     setStartInForm(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-sm text-left transition-tactile cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 btn-lisse text-left transition-tactile cursor-pointer ${
                     isActive
                       ? 'bg-[#9F3E60] text-[#FDF8F9]'
                       : 'text-[#FBE9EF]/75 hover:bg-[#FDF8F9]/10 hover:text-[#FDF8F9]'
@@ -174,7 +174,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] bg-[#FDF8F9] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] bg-[#FDF8F9] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Voir la boutique
@@ -182,7 +182,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={onLock}
-                className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] border border-[#FDF8F9]/25 text-[#FBE9EF] text-xs font-medium rounded-sm hover:bg-[#FDF8F9]/10 transition-tactile cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] border border-[#FDF8F9]/25 text-[#FBE9EF] text-xs font-medium btn-lisse hover:bg-[#FDF8F9]/10 transition-tactile cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 Déconnexion
@@ -205,7 +205,7 @@ export function AdminDashboard({
               type="button"
               onClick={onClose}
               aria-label="Retour à la boutique"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-sm hover:bg-[#FDF8F9]/10 cursor-pointer"
+              className="inline-flex items-center justify-center w-10 h-10 btn-lisse hover:bg-[#FDF8F9]/10 cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -224,7 +224,7 @@ export function AdminDashboard({
                     setTab(item.id);
                     setStartInForm(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-sm whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium btn-lisse whitespace-nowrap cursor-pointer ${
                     isActive
                       ? 'bg-[#9F3E60] text-[#FDF8F9]'
                       : 'text-[#705660] hover:text-[#35232A]'
@@ -252,7 +252,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 Voir la boutique
@@ -260,7 +260,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={onLock}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#705660] text-xs font-medium rounded-sm hover:text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#705660] text-xs font-medium btn-lisse hover:text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 Déconnexion

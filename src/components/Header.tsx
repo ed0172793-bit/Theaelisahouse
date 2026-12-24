@@ -38,7 +38,7 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
         {/* Zone 1: Single text element wordmark */}
         <a
           href="#accueil"
-          className="font-display text-xl sm:text-[22px] font-medium tracking-tight text-[#35232A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 rounded-sm"
+          className="font-display text-xl sm:text-[22px] font-medium tracking-tight text-[#35232A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 btn-lisse"
         >
           Theaelisahouse
         </a>
@@ -80,7 +80,7 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
           <button
             type="button"
             onClick={onOpenCart}
-            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
           >
             <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Panier ({cartCount})</span>
@@ -92,7 +92,7 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
             aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav"
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 text-[#35232A] hover:bg-[#F6ECEF] rounded-sm transition-tactile cursor-pointer"
+            className="md:hidden inline-flex items-center justify-center w-11 h-11 text-[#35232A] hover:bg-[#F6ECEF] btn-lisse transition-tactile cursor-pointer"
           >
             {mobileMenuOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />

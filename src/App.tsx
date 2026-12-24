@@ -705,7 +705,7 @@ export default function App() {
               <div className="animate-fade-up [animation-delay:300ms] flex flex-wrap items-center gap-5 pt-2">
                 <a
                   href="#boutique"
-                  className="group inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm shadow-[0_6px_18px_rgba(159,62,96,0.18)] hover:bg-[#82314D] hover:shadow-[0_10px_24px_rgba(159,62,96,0.24)] transition-tactile whitespace-nowrap"
+                  className="group inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse shadow-[0_6px_18px_rgba(159,62,96,0.18)] hover:bg-[#82314D] hover:shadow-[0_10px_24px_rgba(159,62,96,0.24)] transition-tactile whitespace-nowrap"
                 >
                   <span>Découvrir la boutique</span>
                   <ArrowRight
@@ -725,7 +725,7 @@ export default function App() {
 
             {/* Right Hero Photography + floating craft card */}
             <div className="animate-fade-up [animation-delay:250ms] relative lg:col-span-7">
-              <div className="bg-[#F6ECEF] rounded-sm overflow-hidden border border-[#E8D5DB] shadow-[0_18px_50px_rgba(53,35,42,0.08)] group">
+              <div className="bg-[#F6ECEF] rounded-3xl overflow-hidden border border-[#E8D5DB] shadow-[0_18px_50px_rgba(53,35,42,0.08)] group">
                 <div className="w-full aspect-[4/3] lg:h-full overflow-hidden">
                   <ResilientImage
                     src={HERO_IMAGE.src}
@@ -737,7 +737,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="animate-float hidden sm:flex absolute -bottom-5 left-5 lg:left-6 items-center gap-3 px-4 py-3 bg-[#FDF8F9]/95 backdrop-blur-md border border-[#E8D5DB] rounded-sm shadow-xl shadow-[#35232A]/10">
+              <div className="animate-float hidden sm:flex absolute -bottom-5 left-5 lg:left-6 items-center gap-3 px-4 py-3 bg-[#FDF8F9]/95 backdrop-blur-md border border-[#E8D5DB] rounded-2xl shadow-xl shadow-[#35232A]/10">
                 <span className="flex items-center justify-center w-9 h-9 rounded-full bg-[#FBE9EF] text-[#9F3E60]">
                   <Heart className="w-4 h-4" aria-hidden="true" />
                 </span>
@@ -872,7 +872,7 @@ export default function App() {
                       type="button"
                       aria-pressed={isActive}
                       onClick={() => setSelectedCategory(category)}
-                      className={`px-4 py-2 min-h-[40px] text-sm font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-4 py-2 min-h-[40px] text-sm font-medium btn-lisse transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-[#9F3E60] text-[#FDF8F9]'
                           : 'bg-[#F6ECEF] text-[#705660] hover:text-[#35232A] hover:bg-[#FBE9EF]'
@@ -906,7 +906,7 @@ export default function App() {
                     setSearchQuery('');
                     setSortBy('featured');
                   }}
-                  className="mt-5 px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                  className="mt-5 px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
                 >
                   Afficher toute la collection
                 </button>
@@ -923,7 +923,7 @@ export default function App() {
                   return (
                     <Reveal key={product.id} delay={(index % 3) * 80}>
                       <article className="group h-full flex flex-col transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-[#9F3E60]/10">
-                        <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-sm overflow-hidden">
+                        <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-2xl overflow-hidden">
                           <button
                             type="button"
                             onClick={() => setSelectedProduct(product)}
@@ -1014,7 +1014,7 @@ export default function App() {
                               onClick={() =>
                                 handleAddToCart(product.id, defaultSwatch.id, 1)
                               }
-                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium btn-lisse transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
                                 isAdded
                                   ? 'bg-[#9F3E60] text-[#FDF8F9]'
                                   : 'bg-[#FBE9EF] text-[#35232A] hover:bg-[#9F3E60] hover:text-[#FDF8F9]'
@@ -1044,7 +1044,7 @@ export default function App() {
 
                 {/* Symmetrical 6th Commission Card */}
                 {showCustomCardInGrid && (
-                  <article className="flex flex-col justify-between p-7 bg-[#9F3E60] text-[#FDF8F9] rounded-sm min-h-[360px]">
+                  <article className="flex flex-col justify-between p-7 bg-[#9F3E60] text-[#FDF8F9] rounded-3xl min-h-[360px]">
                     <div className="flex items-center justify-between gap-4 text-[#FBE9EF]/90">
                       <span className="text-xs">Atelier · Commande unique</span>
                       <StitchMotif variant="shell" className="w-12 h-8" />
@@ -1063,7 +1063,7 @@ export default function App() {
 
                     <a
                       href="#sur-mesure"
-                      className="inline-flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] bg-[#FDF8F9] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#FBE9EF] transition-tactile"
+                      className="inline-flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] bg-[#FDF8F9] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#FBE9EF] transition-tactile"
                     >
                       <span>Demander un devis</span>
                       <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1221,14 +1221,14 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => openOrdersDrawer('custom')}
-                        className="px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                        className="px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
                       >
                         Voir mes demandes
                       </button>
                       <button
                         type="button"
                         onClick={() => setLastCustomRef(null)}
-                        className="px-5 py-2.5 min-h-[40px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                        className="px-5 py-2.5 min-h-[40px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
                       >
                         Nouvelle demande
                       </button>
@@ -1403,7 +1403,7 @@ export default function App() {
                       </span>
                       <button
                         type="submit"
-                        className="px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
+                        className="px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
                       >
                         Envoyer la demande
                       </button>

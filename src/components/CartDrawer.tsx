@@ -154,7 +154,7 @@ export function CartDrawer({
       onClick={handleClose}
     >
       <aside
-        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] shadow-2xl shadow-[#35232A]/10 flex flex-col"
+        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] sm:rounded-l-3xl shadow-2xl shadow-[#35232A]/10 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}
@@ -168,7 +168,7 @@ export function CartDrawer({
                   setStep('cart');
                 }}
                 aria-label="Retour au panier"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-sm hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center w-9 h-9 btn-lisse hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -186,7 +186,7 @@ export function CartDrawer({
             type="button"
             onClick={handleClose}
             aria-label="Fermer le panier"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-sm hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center w-10 h-10 btn-lisse hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -241,7 +241,7 @@ export function CartDrawer({
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="mt-2 px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                    className="mt-2 px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
                   >
                     Voir la boutique
                   </button>
@@ -625,14 +625,14 @@ export function CartDrawer({
                     handleClose();
                     onViewOrders();
                   }}
-                  className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                  className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
                 >
                   Suivre mes commandes
                 </button>
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="w-full px-5 py-3 min-h-[44px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                  className="w-full px-5 py-3 min-h-[44px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
                 >
                   Retour à la boutique
                 </button>
@@ -674,7 +674,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={() => setStep('checkout')}
-                className="w-full px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                className="w-full px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
               >
                 Passer la commande
               </button>
@@ -682,7 +682,7 @@ export function CartDrawer({
               <button
                 type="submit"
                 form="checkout-form"
-                className="w-full px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer tabular-nums"
+                className="w-full px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer tabular-nums"
               >
                 Confirmer · {formatMoney(totalXof, currency)}
               </button>

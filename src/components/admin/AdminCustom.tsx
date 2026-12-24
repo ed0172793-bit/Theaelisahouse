@@ -156,7 +156,7 @@ export function AdminCustom({
                   </p>
                 </div>
                 <span
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded-sm border ${STATUS_TONE_CLASSES[getStatusTone(req.status)]}`}
+                  className={`px-2.5 py-1 text-[11px] font-medium pill-round border ${STATUS_TONE_CLASSES[getStatusTone(req.status)]}`}
                 >
                   {req.status}
                 </span>

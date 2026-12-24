@@ -72,14 +72,14 @@ export function ProductModal({
       onClick={onClose}
     >
       <div
-        className="animate-modal-in relative w-full max-w-[980px] max-h-[92vh] overflow-y-auto bg-[#FDF8F9] rounded-t-md sm:rounded-sm border border-[#E8D5DB] shadow-2xl shadow-[#35232A]/15 grid grid-cols-1 md:grid-cols-12"
+        className="animate-modal-in relative w-full max-w-[980px] max-h-[92vh] overflow-y-auto bg-[#FDF8F9] rounded-t-3xl sm:rounded-3xl border border-[#E8D5DB] shadow-2xl shadow-[#35232A]/15 grid grid-cols-1 md:grid-cols-12"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Fermer la fiche produit"
-          className="absolute top-4 right-4 z-10 inline-flex items-center justify-center w-10 h-10 bg-[#FDF8F9]/90 hover:bg-[#F6ECEF] text-[#35232A] rounded-sm border border-[#E8D5DB] transition-tactile cursor-pointer"
+          className="absolute top-4 right-4 z-10 inline-flex items-center justify-center w-10 h-10 bg-[#FDF8F9]/90 hover:bg-[#F6ECEF] text-[#35232A] btn-lisse border border-[#E8D5DB] transition-tactile cursor-pointer"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -193,7 +193,7 @@ export function ProductModal({
               type="button"
               onClick={handleAdd}
               disabled={!activeSwatch.inStock}
-              className={`flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-medium rounded-sm transition-tactile whitespace-nowrap cursor-pointer ${
+              className={`flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-sm font-medium btn-lisse transition-tactile whitespace-nowrap cursor-pointer ${
                 !activeSwatch.inStock
                   ? 'bg-[#E8D5DB] text-[#705660] cursor-not-allowed'
                   : justAdded
@@ -220,7 +220,7 @@ export function ProductModal({
               onClick={() => onToggleFavorite(product.id)}
               aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
               aria-pressed={isFavorite}
-              className={`inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-sm border transition-tactile cursor-pointer ${
+              className={`inline-flex items-center justify-center w-11 h-11 shrink-0 btn-lisse border transition-tactile cursor-pointer ${
                 isFavorite
                   ? 'border-[#9F3E60] bg-[#FBE9EF] text-[#9F3E60]'
                   : 'border-[#E8D5DB] bg-[#FFFFFF] text-[#705660] hover:text-[#35232A] hover:border-[#705660]'

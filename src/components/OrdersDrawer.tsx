@@ -68,7 +68,7 @@ export function OrdersDrawer({
       onClick={onClose}
     >
       <aside
-        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] shadow-2xl shadow-[#35232A]/10 flex flex-col"
+        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] sm:rounded-l-3xl shadow-2xl shadow-[#35232A]/10 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 py-5 border-b border-[#E8D5DB] flex items-center justify-between gap-4">
@@ -79,7 +79,7 @@ export function OrdersDrawer({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-sm hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 btn-lisse hover:bg-[#F6ECEF] text-[#35232A] transition-tactile cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -91,7 +91,7 @@ export function OrdersDrawer({
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className={`py-2 px-2 text-xs font-medium rounded-sm transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
+              className={`py-2 px-2 text-xs font-medium btn-lisse transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
                 activeTab === 'orders'
                   ? 'bg-[#FFFFFF] text-[#35232A] shadow-xs'
                   : 'text-[#705660] hover:text-[#35232A]'
@@ -102,7 +102,7 @@ export function OrdersDrawer({
             <button
               type="button"
               onClick={() => setActiveTab('favorites')}
-              className={`py-2 px-2 text-xs font-medium rounded-sm transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
+              className={`py-2 px-2 text-xs font-medium btn-lisse transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
                 activeTab === 'favorites'
                   ? 'bg-[#FFFFFF] text-[#35232A] shadow-xs'
                   : 'text-[#705660] hover:text-[#35232A]'
@@ -113,7 +113,7 @@ export function OrdersDrawer({
             <button
               type="button"
               onClick={() => setActiveTab('custom')}
-              className={`py-2 px-2 text-xs font-medium rounded-sm transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
+              className={`py-2 px-2 text-xs font-medium btn-lisse transition-tactile whitespace-nowrap cursor-pointer tabular-nums ${
                 activeTab === 'custom'
                   ? 'bg-[#FFFFFF] text-[#35232A] shadow-xs'
                   : 'text-[#705660] hover:text-[#35232A]'
@@ -214,7 +214,7 @@ export function OrdersDrawer({
                             onClose();
                             onSelectProduct(product);
                           }}
-                          className="w-20 h-20 bg-[#F6ECEF] rounded-sm overflow-hidden shrink-0 cursor-pointer"
+                          className="w-20 h-20 bg-[#F6ECEF] btn-lisse overflow-hidden shrink-0 cursor-pointer"
                         >
                           <ResilientImage
                             src={product.image}
@@ -244,7 +244,7 @@ export function OrdersDrawer({
                               type="button"
                               onClick={() => onToggleFavorite(product.id)}
                               aria-label={`Retirer ${product.name} des favoris`}
-                              className="p-1.5 text-[#9F3E60] hover:bg-[#F6ECEF] rounded-sm transition-tactile cursor-pointer"
+                              className="p-1.5 text-[#9F3E60] hover:bg-[#F6ECEF] btn-lisse transition-tactile cursor-pointer"
                             >
                               <Heart className="w-4 h-4 fill-current" aria-hidden="true" />
                             </button>
@@ -253,7 +253,7 @@ export function OrdersDrawer({
                           <button
                             type="button"
                             onClick={() => onQuickAdd(product.id, defaultSwatch.id)}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#9F3E60] text-[#FDF8F9] text-xs font-medium rounded-sm hover:bg-[#82314D] transition-tactile w-fit cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#9F3E60] text-[#FDF8F9] text-xs font-medium btn-lisse hover:bg-[#82314D] transition-tactile w-fit cursor-pointer"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>Ajouter au panier</span>

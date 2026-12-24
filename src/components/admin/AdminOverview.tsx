@@ -115,7 +115,7 @@ export function AdminOverview({
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-medium text-[#705660]">{stat.label}</p>
-                <span className="inline-flex items-center justify-center w-8 h-8 bg-[#FBE9EF] text-[#9F3E60] rounded-sm">
+                <span className="inline-flex items-center justify-center w-8 h-8 bg-[#FBE9EF] text-[#9F3E60] pill-round">
                   <Icon className="w-4 h-4" aria-hidden="true" />
                 </span>
               </div>
@@ -161,7 +161,7 @@ export function AdminOverview({
                           {item.label}
                         </span>
                         <span
-                          className={`px-2 py-0.5 text-[10px] font-medium rounded-sm border ${STATUS_TONE_CLASSES[item.tone]}`}
+                          className={`px-2 py-0.5 text-[10px] font-medium pill-round border ${STATUS_TONE_CLASSES[item.tone]}`}
                         >
                           {item.status}
                         </span>
@@ -227,7 +227,7 @@ export function AdminOverview({
               <button
                 type="button"
                 onClick={onAddProduct}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#FDF8F9] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#FDF8F9] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 Publier une création
@@ -235,7 +235,7 @@ export function AdminOverview({
               <button
                 type="button"
                 onClick={() => onNavigate('orders')}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] border border-[#FDF8F9]/45 text-[#FDF8F9] text-xs font-medium rounded-sm hover:bg-[#FDF8F9]/10 transition-tactile cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] border border-[#FDF8F9]/45 text-[#FDF8F9] text-xs font-medium btn-lisse hover:bg-[#FDF8F9]/10 transition-tactile cursor-pointer"
               >
                 <ClipboardList className="w-4 h-4" aria-hidden="true" />
                 Traiter les commandes ({orders.length})

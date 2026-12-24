@@ -134,7 +134,7 @@ export function AdminOrders({
             onNotify({ type: 'success', message: `${filtered.length} commande(s) exportée(s) en CSV.` });
           }}
           disabled={filtered.length === 0}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer disabled:opacity-50"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           Exporter CSV
@@ -171,7 +171,7 @@ export function AdminOrders({
                     {order.id}
                   </h3>
                   <span
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded-sm border ${STATUS_TONE_CLASSES[getStatusTone(order.status)]}`}
+                    className={`px-2.5 py-1 text-[11px] font-medium pill-round border ${STATUS_TONE_CLASSES[getStatusTone(order.status)]}`}
                   >
                     {order.status}
                   </span>

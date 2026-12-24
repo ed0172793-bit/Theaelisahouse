@@ -94,14 +94,14 @@ export function AtelierAccessModal({
       onClick={onClose}
     >
       <div
-        className="animate-modal-in relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 space-y-6 shadow-xl shadow-[#35232A]/10"
+        className="animate-modal-in relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl shadow-[#35232A]/10"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Fermer"
-          className="absolute top-4 right-4 inline-flex items-center justify-center w-9 h-9 rounded-sm text-[#705660] hover:bg-[#F6ECEF] hover:text-[#35232A] transition-tactile cursor-pointer"
+          className="absolute top-4 right-4 inline-flex items-center justify-center w-9 h-9 btn-lisse text-[#705660] hover:bg-[#F6ECEF] hover:text-[#35232A] transition-tactile cursor-pointer"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -154,7 +154,7 @@ export function AtelierAccessModal({
           type="button"
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
+          className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
         >
           {loading ? 'Connexion en cours…' : 'Continuer avec Google'}
         </button>

@@ -13,6 +13,15 @@
   --color-rosewood-hover: #82314D;
   --color-petal-soft: #FBE9EF;
 
+  /* Rayons doux : boutons pilule, surfaces et bordures arrondies et lissées. */
+  --radius: 0.875rem;
+  --radius-sm: 0.75rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2rem;
+
   /* Motion: entrées échelonnées + respiration ambiante (inspiré de Bitiko). */
   --animate-fade-up: fade-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-float: float 6s ease-in-out infinite;
@@ -120,6 +129,55 @@
   textarea {
     outline-color: var(--color-rosewood);
   }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline-width: 2px;
+    outline-offset: 3px;
+  }
+
+  input,
+  select,
+  textarea {
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-rosewood) 14%, transparent);
+  }
+
+  ::selection {
+    background-color: var(--color-petal-soft);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* Boutons et contrôles pilule : bords arrondis + réaction douce au survol. */
+  .btn-lisse {
+    border-radius: 9999px;
+    transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .btn-lisse:not(:disabled):hover {
+    transform: translateY(-1.5px);
+  }
+
+  .btn-lisse:not(:disabled):active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  /* Pastilles d'état et badges : bords arrondis sans mouvement au survol. */
+  .pill-round {
+    border-radius: 9999px;
+  }
 }
 
 .balance-text {
@@ -128,7 +186,7 @@
 
 .transition-tactile {
   transition-property: transform, opacity, background-color, border-color, color, box-shadow;
-  transition-duration: 180ms;
+  transition-duration: 220ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 

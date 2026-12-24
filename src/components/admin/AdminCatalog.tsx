@@ -319,7 +319,7 @@ export function AdminCatalog({
                   <button
                     type="button"
                     onClick={() => photoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] bg-[#FBE9EF] border border-[#E2BCC9] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#9F3E60] hover:text-[#FDF8F9] transition-tactile cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] bg-[#FBE9EF] border border-[#E2BCC9] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#9F3E60] hover:text-[#FDF8F9] transition-tactile cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                     Importer depuis mon appareil
@@ -670,14 +670,14 @@ export function AdminCatalog({
                 setView('list');
                 setFormError('');
               }}
-              className="px-5 py-2.5 min-h-[42px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer disabled:opacity-60"
+              className="px-5 py-2.5 min-h-[42px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer disabled:opacity-60"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-6 py-2.5 min-h-[42px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
+              className="px-6 py-2.5 min-h-[42px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
             >
               {saving
                 ? 'Enregistrement…'
@@ -707,7 +707,7 @@ export function AdminCatalog({
             type="button"
             onClick={handleSeedClick}
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-xs font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60 shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-xs font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60 shrink-0"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             {saving ? 'Import en cours…' : 'Importer les 5 modèles'}
@@ -766,7 +766,7 @@ export function AdminCatalog({
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] border border-[#E8D5DB] bg-[#FFFFFF] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Exporter JSON
@@ -774,7 +774,7 @@ export function AdminCatalog({
           <button
             type="button"
             onClick={openNewForm}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Nouvelle création
@@ -808,7 +808,7 @@ export function AdminCatalog({
                   fallbackLabel={product.name}
                   className="w-full h-full object-cover"
                 />
-                <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#FDF8F9]/95 text-[#35232A] text-[11px] font-medium rounded-sm border border-[#E8D5DB]">
+                <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#FDF8F9]/95 text-[#35232A] text-[11px] font-medium pill-round border border-[#E8D5DB]">
                   {product.availabilityLabel}
                 </span>
               </div>
@@ -847,7 +847,7 @@ export function AdminCatalog({
                   <button
                     type="button"
                     onClick={() => openEditForm(product)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#E8D5DB] bg-[#FDF8F9] text-[#35232A] text-xs font-medium rounded-sm hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#E8D5DB] bg-[#FDF8F9] text-[#35232A] text-xs font-medium btn-lisse hover:bg-[#FBE9EF] transition-tactile cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                     Modifier
@@ -855,7 +855,7 @@ export function AdminCatalog({
                   <button
                     type="button"
                     onClick={() => handleDuplicate(product)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#E8D5DB] bg-[#FDF8F9] text-[#705660] text-xs font-medium rounded-sm hover:text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] border border-[#E8D5DB] bg-[#FDF8F9] text-[#705660] text-xs font-medium btn-lisse hover:text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     Dupliquer
@@ -872,7 +872,7 @@ export function AdminCatalog({
                       <button
                         type="button"
                         onClick={() => void handleDelete(product)}
-                        className="px-3 py-2 min-h-[36px] bg-[#7A271A] text-[#FDF8F9] text-xs font-medium rounded-sm cursor-pointer"
+                        className="px-3 py-2 min-h-[36px] bg-[#7A271A] text-[#FDF8F9] text-xs font-medium btn-lisse cursor-pointer"
                       >
                         Supprimer ?
                       </button>
@@ -882,7 +882,7 @@ export function AdminCatalog({
                       type="button"
                       onClick={() => setConfirmDeleteId(product.id)}
                       aria-label={`Supprimer ${product.name}`}
-                      className="ml-auto inline-flex items-center justify-center w-9 h-9 border border-[#E8D5DB] bg-[#FDF8F9] text-[#705660] hover:text-[#7A271A] hover:border-[#E8C5C1] rounded-sm transition-tactile cursor-pointer"
+                      className="ml-auto inline-flex items-center justify-center w-9 h-9 border border-[#E8D5DB] bg-[#FDF8F9] text-[#705660] hover:text-[#7A271A] hover:border-[#E8C5C1] btn-lisse transition-tactile cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
