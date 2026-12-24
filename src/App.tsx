@@ -734,6 +734,9 @@ export default function App() {
                     alt={HERO_IMAGE.alt}
                     fallbackLabel="Atelier Theaelisahouse"
                     fetchPriority="high"
+                    width={1200}
+                    height={896}
+                    sizes="(min-width: 1024px) 58vw, 100vw"
                     className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                   />
                 </div>
@@ -965,6 +968,9 @@ export default function App() {
                               alt={product.imageAlt}
                               fallbackLabel={product.name}
                               loading="lazy"
+                              width={1200}
+                              height={896}
+                              sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                               className="w-full h-full object-cover group-hover:scale-[1.04]"
                             />
                           </button>

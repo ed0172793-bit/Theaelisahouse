@@ -1,0 +1,18 @@
+{
+  "name": "Theaelisahouse",
+  "short_name": "Theaelisahouse",
+  "description": "Boutique de créations au crochet faites à la main en petites séries.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FDF8F9",
+  "theme_color": "#FDF8F9",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48 64x64 128x128 256x256",
+      "type": "image/x-icon"
+    }
+  ]
+}

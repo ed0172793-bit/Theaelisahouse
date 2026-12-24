@@ -7,6 +7,9 @@ interface ResilientImageProps {
   fallbackLabel?: string;
   loading?: 'eager' | 'lazy';
   fetchPriority?: 'high' | 'low' | 'auto';
+  width?: number;
+  height?: number;
+  sizes?: string;
 }
 
 export function ResilientImage({
@@ -16,6 +19,9 @@ export function ResilientImage({
   fallbackLabel,
   loading = 'eager',
   fetchPriority,
+  width,
+  height,
+  sizes,
 }: ResilientImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showFallback = !src || failedSrc === src;
@@ -65,6 +71,9 @@ export function ResilientImage({
       loading={loading}
       decoding="async"
       fetchPriority={fetchPriority}
+      width={width}
+      height={height}
+      sizes={sizes}
       data-fade=""
       ref={(img) => {
         if (img?.complete && img.naturalWidth > 0) img.setAttribute('data-loaded', '');
