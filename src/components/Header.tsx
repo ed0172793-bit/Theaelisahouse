@@ -27,7 +27,7 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
       <div
         className={`mx-auto transition-all duration-300 ${
           scrolled
-            ? 'max-w-[1120px] rounded-full bg-[#FDF8F9]/88 backdrop-blur-xl border border-[#E8D5DB]/90 shadow-[0_10px_30px_rgba(53,35,42,0.08)]'
+            ? 'max-w-[1120px] rounded-full bg-[#FDF8F9]/45 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 shadow-[0_8px_32px_rgba(53,35,42,0.10)] ring-1 ring-[#E8D5DB]/35'
             : 'max-w-[1200px] rounded-none bg-transparent border border-transparent shadow-none'
         }`}
       >
