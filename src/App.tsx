@@ -846,39 +846,18 @@ export default function App() {
           </div>
 
           {/* 4-column studio commitment row below hero split */}
-          <dl className="animate-fade-up [animation-delay:400ms] relative z-10 mt-12 pt-8 border-t border-[#E8D5DB] grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6">
-            <div>
-              <dt className="text-sm font-medium text-[#35232A]">
-                100 % fait main
-              </dt>
-              <dd className="text-xs text-[#705660] mt-1 tabular-nums">
-                6 à 22 h de crochet par pièce
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-[#35232A]">
-                Teintes &amp; fils doux
-              </dt>
-              <dd className="text-xs text-[#705660] mt-1">
-                Coton peigné, raphia et mérinos
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-[#35232A]">
-                Livraison offerte
-              </dt>
-              <dd className="text-xs text-[#705660] mt-1 tabular-nums">
-                Dès {formatMoney(FREE_SHIPPING_THRESHOLD_XOF, currency)} d’achat
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-[#35232A]">
-                Prix multi-devises
-              </dt>
-              <dd className="text-xs text-[#705660] mt-1">
-                FCFA principal · EUR, USD, CAD
-              </dd>
-            </div>
+          <dl className="animate-fade-up [animation-delay:400ms] relative z-10 mt-12 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {[
+              { title: '100 % fait main', desc: 'Chaque pièce crochetée à la main, avec soin.' },
+              { title: 'Petites séries', desc: 'Des créations uniques, produites en quantité limitée.' },
+              { title: 'Livraison soignée', desc: 'Dakar, Sénégal & international.' },
+              { title: 'Commande sur mesure', desc: 'Personnalisez couleurs, taille et modèle sur WhatsApp.' },
+            ].map((item) => (
+              <div key={item.title} className="rounded-2xl border border-[#E8D5DB] bg-[#FFFFFF]/70 backdrop-blur-sm px-4 py-4 sm:px-5">
+                <dt className="text-sm font-medium text-[#35232A]">{item.title}</dt>
+                <dd className="text-xs text-[#705660] mt-1 leading-relaxed">{item.desc}</dd>
+              </div>
+            ))}
           </dl>
         </section>
 
@@ -912,7 +891,7 @@ export default function App() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Rechercher une pièce, un fil…"
                     aria-label="Rechercher une création"
-                    className="w-full sm:w-52 pl-9 pr-3 py-2 min-h-[40px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/70 focus:border-[#9F3E60]"
+                    className="w-full sm:w-56 pl-9 pr-3 py-2.5 min-h-[44px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/70 focus:border-[#9F3E60]"
                   />
                 </div>
 
@@ -923,7 +902,7 @@ export default function App() {
                   id="catalog-sort"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="px-3 py-2 min-h-[40px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+                  className="px-3.5 py-2.5 min-h-[44px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
                 >
                   <option value="featured">En vedette</option>
                   <option value="price-asc">Prix croissant</option>
@@ -938,7 +917,7 @@ export default function App() {
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
                   aria-label="Choisir la devise d’affichage"
-                  className="px-3 py-2 min-h-[40px] bg-[#FBE9EF] border border-[#E2BCC9] rounded-sm text-sm font-medium text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+                  className="px-3.5 py-2.5 min-h-[44px] bg-[#FBE9EF] border border-[#E2BCC9] rounded-xl text-sm font-medium text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -1014,8 +993,8 @@ export default function App() {
 
                   return (
                     <Reveal key={product.id} delay={(index % 3) * 80}>
-                      <article className="group h-full flex flex-col transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-[#9F3E60]/10">
-                        <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-2xl overflow-hidden">
+                      <article className="group h-full flex flex-col bg-[#FFFFFF] border border-[#E8D5DB]/80 rounded-[28px] overflow-hidden transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_20px_50px_rgba(53,35,42,0.10)]">
+                        <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] overflow-hidden">
                           <button
                             type="button"
                             onClick={() => setSelectedProduct(product)}
@@ -1034,6 +1013,12 @@ export default function App() {
                             />
                           </button>
 
+                          <div className="absolute top-3 left-3">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#FDF8F9]/92 backdrop-blur-sm border border-[#E8D5DB] text-[11px] font-medium text-[#35232A] shadow-sm">
+                              {product.availabilityLabel}
+                            </span>
+                          </div>
+
                           <button
                             type="button"
                             onClick={() => handleToggleFavorite(product.id)}
@@ -1043,10 +1028,10 @@ export default function App() {
                                 : `Ajouter ${product.name} aux favoris`
                             }
                             aria-pressed={isFav}
-                            className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-sm transition-tactile cursor-pointer ${
+                            className={`absolute top-3 right-3 inline-flex items-center justify-center w-10 h-10 btn-lisse transition-tactile cursor-pointer shadow-sm ${
                               isFav
                                 ? 'bg-[#9F3E60] text-[#FDF8F9]'
-                                : 'bg-[#FDF8F9]/90 text-[#35232A] hover:bg-[#FFFFFF]'
+                                : 'bg-[#FDF8F9]/92 backdrop-blur-sm text-[#35232A] hover:bg-[#FFFFFF]'
                             }`}
                           >
                             <Heart
@@ -1057,11 +1042,9 @@ export default function App() {
                           </button>
                         </div>
 
-                        <div className="pt-4 flex-1 flex flex-col">
-                          <div className="flex items-center gap-2 text-xs text-[#705660]">
+                        <div className="p-5 flex-1 flex flex-col">
+                          <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#705660]">
                             <span>{product.category}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{product.availabilityLabel}</span>
                           </div>
 
                           <div className="mt-1.5 flex items-baseline justify-between gap-4">
@@ -1139,7 +1122,7 @@ export default function App() {
 
                 {/* Symmetrical 6th Commission Card */}
                 {showCustomCardInGrid && (
-                  <article className="flex flex-col justify-between p-7 bg-[#9F3E60] text-[#FDF8F9] rounded-3xl min-h-[360px]">
+                  <article className="flex flex-col justify-between p-7 sm:p-8 bg-[#9F3E60] text-[#FDF8F9] rounded-[28px] min-h-[380px] shadow-[0_18px_45px_rgba(159,62,96,0.22)]">
                     <div className="flex items-center justify-between gap-4 text-[#FBE9EF]/90">
                       <span className="text-xs">Atelier · Commande unique</span>
                       <StitchMotif variant="shell" className="w-12 h-8" />
@@ -1293,7 +1276,7 @@ export default function App() {
                 </dl>
               </Reveal>
 
-              <Reveal delay={120} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 shadow-[0_12px_36px_rgba(53,35,42,0.04)]">
+              <Reveal delay={120} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-[28px] p-6 sm:p-8 shadow-[0_16px_40px_rgba(53,35,42,0.05)]">
                 {lastCustomRef ? (
                   <div className="py-6 space-y-5">
                     <div className="flex items-start gap-3 p-4 bg-[#FBE9EF]/70 border border-[#E8C5D1] rounded-2xl">
