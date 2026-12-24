@@ -181,6 +181,7 @@ export default function App() {
   const [customForm, setCustomForm] = useState(INITIAL_CUSTOM_FORM);
   const [customError, setCustomError] = useState('');
   const [customImageLoading, setCustomImageLoading] = useState(false);
+  const [customMoreOpen, setCustomMoreOpen] = useState(false);
   const [lastCustomRef, setLastCustomRef] = useState<string | null>(null);
   const [lastCustomWhatsAppMessage, setLastCustomWhatsAppMessage] = useState<string>('');
 
@@ -1320,10 +1321,18 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleCustomSubmit} className="space-y-6">
+                  <form onSubmit={handleCustomSubmit} className="space-y-5">
+                    <div className="flex items-start justify-between gap-4 pb-1">
+                      <div>
+                        <p className="text-sm font-medium text-[#35232A]">Décrivez votre idée, on s’occupe du reste.</p>
+                        <p className="text-xs text-[#705660] mt-1">Quelques infos suffisent pour recevoir un devis sur WhatsApp.</p>
+                      </div>
+                      <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-[#FBE9EF] text-[#9F3E60] text-[11px] font-medium whitespace-nowrap">Réponse sous 48 h</span>
+                    </div>
+
                     <div>
-                      <p className="block text-sm font-medium text-[#35232A] mb-2.5">Que souhaitez-vous faire créer ?</p>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <p className="block text-sm font-medium text-[#35232A] mb-2">Je veux créer…</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {CUSTOM_CREATION_TYPES.map((type) => {
                           const active = customForm.creationType === type.value;
                           return (
@@ -1331,46 +1340,19 @@ export default function App() {
                               key={type.value}
                               type="button"
                               onClick={() => setCustomForm((f) => ({ ...f, creationType: type.value }))}
-                              className={`p-3 rounded-2xl border text-left transition-tactile cursor-pointer ${active ? 'border-[#9F3E60] bg-[#FBE9EF] shadow-sm' : 'border-[#E8D5DB] bg-[#FDF8F9] hover:border-[#D7B9C4] hover:bg-[#FFFFFF]'}`}
+                              className={`px-3 py-3 rounded-2xl border text-left transition-tactile cursor-pointer ${active ? 'border-[#9F3E60] bg-[#FBE9EF]' : 'border-[#E8D5DB] bg-[#FDF8F9] hover:bg-[#FFFFFF]'}`}
                             >
                               <span className={`block text-sm font-medium ${active ? 'text-[#9F3E60]' : 'text-[#35232A]'}`}>{type.label}</span>
-                              <span className="block text-[11px] text-[#705660] mt-1 leading-snug">{type.note}</span>
+                              <span className="block text-[11px] text-[#705660] mt-0.5 leading-snug">{type.note}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="custom-budget" className="block text-sm font-medium text-[#35232A] mb-1.5">Budget estimé</label>
-                        <select
-                          id="custom-budget"
-                          value={customForm.budgetIndex}
-                          onChange={(e) => setCustomForm((f) => ({ ...f, budgetIndex: Number(e.target.value) }))}
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer tabular-nums"
-                        >
-                          {budgetOptions.map((label, idx) => (
-                            <option key={`${idx}-${label}`} value={idx}>{label}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="custom-occasion" className="block text-sm font-medium text-[#35232A] mb-1.5">Occasion / délai souhaité <span className="text-[#705660] font-normal">(optionnel)</span></label>
-                        <input
-                          id="custom-occasion"
-                          type="text"
-                          value={customForm.occasion}
-                          onChange={(e) => setCustomForm((f) => ({ ...f, occasion: e.target.value }))}
-                          placeholder="Ex. : anniversaire, cadeau, pour fin mai…"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
-                        />
-                      </div>
-                    </div>
-
                     <div>
-                      <label htmlFor="custom-color" className="block text-sm font-medium text-[#35232A] mb-1.5">Couleurs souhaitées</label>
-                      <div className="flex flex-wrap gap-2 mb-2.5">
+                      <label htmlFor="custom-color" className="block text-sm font-medium text-[#35232A] mb-2">Couleurs souhaitées</label>
+                      <div className="flex flex-wrap gap-2 mb-2">
                         {COLOR_SUGGESTIONS.map((color) => {
                           const active = customForm.preferredColor.toLowerCase().includes(color.name.toLowerCase());
                           return (
@@ -1397,122 +1379,139 @@ export default function App() {
                         type="text"
                         value={customForm.preferredColor}
                         onChange={(e) => setCustomForm((f) => ({ ...f, preferredColor: e.target.value }))}
-                        placeholder="Ex. : rose poudré, crème vanille…"
+                        placeholder="Ou écrivez vos couleurs…"
                         className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="custom-size" className="block text-sm font-medium text-[#35232A] mb-1.5">Taille / dimensions <span className="text-[#705660] font-normal">(optionnel)</span></label>
-                        <input
-                          id="custom-size"
-                          type="text"
-                          value={customForm.sizeDetails}
-                          onChange={(e) => setCustomForm((f) => ({ ...f, sizeDetails: e.target.value }))}
-                          placeholder="Ex. : taille M, 30 x 20 cm…"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-[#35232A] mb-1.5">Photo du modèle <span className="text-[#705660] font-normal">(optionnel)</span></label>
-                        <div className="flex items-center gap-3">
-                          <label className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer">
-                            <ImagePlus className="w-4 h-4 text-[#9F3E60]" aria-hidden="true" />
-                            <span>{customImageLoading ? 'Chargement…' : (customForm.image ? 'Changer la photo' : 'Ajouter une photo')}</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="sr-only"
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                e.target.value = '';
-                                if (!file) return;
-                                setCustomImageLoading(true);
-                                try {
-                                  const dataUrl = await compressImageFileForFirestore(file);
-                                  setCustomForm((f) => ({ ...f, image: dataUrl }));
-                                  setCustomError('');
-                                } catch (err) {
-                                  setCustomError(err instanceof Error ? err.message : 'Impossible de charger la photo.');
-                                } finally {
-                                  setCustomImageLoading(false);
-                                }
-                              }}
-                            />
-                          </label>
-                          {customForm.image && (
-                            <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E8D5DB] bg-[#F6ECEF] shrink-0">
-                              <img src={customForm.image} alt="Aperçu du modèle" className="w-full h-full object-cover" />
-                              <button
-                                type="button"
-                                onClick={() => setCustomForm((f) => ({ ...f, image: '' }))}
-                                aria-label="Retirer la photo"
-                                className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#35232A] text-white text-[10px] flex items-center justify-center cursor-pointer"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          )}
+                    <div>
+                      <label htmlFor="custom-details" className="block text-sm font-medium text-[#35232A] mb-1.5">Décrivez votre projet *</label>
+                      <textarea
+                        id="custom-details"
+                        required
+                        rows={3}
+                        value={customForm.details}
+                        onChange={(e) => setCustomForm((f) => ({ ...f, details: e.target.value }))}
+                        placeholder="Ex. : un cabas pour l’été, doublé, avec anses solides…"
+                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60] resize-none"
+                      />
+                    </div>
+
+                    <div className="rounded-2xl border border-[#E8D5DB] bg-[#FDF8F9]/70">
+                      <button
+                        type="button"
+                        onClick={() => setCustomMoreOpen((v) => !v)}
+                        className="w-full flex items-center justify-between gap-4 px-4 py-3 text-left cursor-pointer"
+                        aria-expanded={customMoreOpen}
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-[#35232A]">Ajouter des précisions <span className="text-[#705660] font-normal">(optionnel)</span></p>
+                          <p className="text-[11px] text-[#705660] mt-0.5">Photo du modèle, taille, occasion, budget.</p>
                         </div>
-                        <p className="text-[11px] text-[#705660] mt-1.5">Une photo aide l’atelier à comprendre le modèle souhaité.</p>
-                      </div>
+                        <span className="text-[#9F3E60] text-sm font-medium">{customMoreOpen ? 'Masquer' : 'Ajouter'}</span>
+                      </button>
+
+                      {customMoreOpen && (
+                        <div className="px-4 pb-4 space-y-4 border-t border-[#E8D5DB] pt-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="custom-budget" className="block text-sm font-medium text-[#35232A] mb-1.5">Budget estimé</label>
+                              <select
+                                id="custom-budget"
+                                value={customForm.budgetIndex}
+                                onChange={(e) => setCustomForm((f) => ({ ...f, budgetIndex: Number(e.target.value) }))}
+                                className="w-full px-3.5 py-2.5 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer tabular-nums"
+                              >
+                                {budgetOptions.map((label, idx) => (
+                                  <option key={`${idx}-${label}`} value={idx}>{label}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label htmlFor="custom-occasion" className="block text-sm font-medium text-[#35232A] mb-1.5">Occasion / délai</label>
+                              <input
+                                id="custom-occasion"
+                                type="text"
+                                value={customForm.occasion}
+                                onChange={(e) => setCustomForm((f) => ({ ...f, occasion: e.target.value }))}
+                                placeholder="Anniversaire, cadeau, date…"
+                                className="w-full px-3.5 py-2.5 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="custom-size" className="block text-sm font-medium text-[#35232A] mb-1.5">Taille / dimensions</label>
+                              <input
+                                id="custom-size"
+                                type="text"
+                                value={customForm.sizeDetails}
+                                onChange={(e) => setCustomForm((f) => ({ ...f, sizeDetails: e.target.value }))}
+                                placeholder="Taille M, 30 x 20 cm…"
+                                className="w-full px-3.5 py-2.5 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-[#35232A] mb-1.5">Photo du modèle</label>
+                              <div className="flex items-center gap-3">
+                                <label className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer">
+                                  <ImagePlus className="w-4 h-4 text-[#9F3E60]" aria-hidden="true" />
+                                  <span>{customImageLoading ? 'Chargement…' : (customForm.image ? 'Changer' : 'Ajouter')}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="sr-only"
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!file) return;
+                                      setCustomImageLoading(true);
+                                      try {
+                                        const dataUrl = await compressImageFileForFirestore(file);
+                                        setCustomForm((f) => ({ ...f, image: dataUrl }));
+                                        setCustomError('');
+                                      } catch (err) {
+                                        setCustomError(err instanceof Error ? err.message : 'Impossible de charger la photo.');
+                                      } finally {
+                                        setCustomImageLoading(false);
+                                      }
+                                    }}
+                                  />
+                                </label>
+                                {customForm.image && (
+                                  <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-[#E8D5DB] bg-[#F6ECEF] shrink-0">
+                                    <img src={customForm.image} alt="Aperçu du modèle" className="w-full h-full object-cover" />
+                                    <button type="button" onClick={() => setCustomForm((f) => ({ ...f, image: '' }))} aria-label="Retirer la photo" className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#35232A] text-white text-[10px] flex items-center justify-center cursor-pointer">×</button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label htmlFor="custom-name" className="block text-sm font-medium text-[#35232A] mb-1.5">Votre nom *</label>
-                        <input
-                          id="custom-name"
-                          type="text"
-                          required
-                          value={customForm.fullName}
-                          onChange={(e) => setCustomForm((f) => ({ ...f, fullName: e.target.value }))}
-                          placeholder="Votre prénom et nom"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
-                        />
+                        <input id="custom-name" type="text" required value={customForm.fullName} onChange={(e) => setCustomForm((f) => ({ ...f, fullName: e.target.value }))} placeholder="Prénom et nom" className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]" />
                       </div>
                       <div>
                         <label htmlFor="custom-email" className="block text-sm font-medium text-[#35232A] mb-1.5">Votre e-mail *</label>
-                        <input
-                          id="custom-email"
-                          type="email"
-                          required
-                          value={customForm.email}
-                          onChange={(e) => setCustomForm((f) => ({ ...f, email: e.target.value }))}
-                          placeholder="vous@exemple.com"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
-                        />
+                        <input id="custom-email" type="email" required value={customForm.email} onChange={(e) => setCustomForm((f) => ({ ...f, email: e.target.value }))} placeholder="vous@exemple.com" className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]" />
                       </div>
                     </div>
 
-                    <div>
-                      <label htmlFor="custom-details" className="block text-sm font-medium text-[#35232A] mb-1.5">Détails de votre projet *</label>
-                      <textarea
-                        id="custom-details"
-                        required
-                        rows={4}
-                        value={customForm.details}
-                        onChange={(e) => setCustomForm((f) => ({ ...f, details: e.target.value }))}
-                        placeholder="Décrivez le modèle, l’usage, la taille, les détails importants…"
-                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60] resize-none"
-                      />
-                    </div>
-
                     {customError && (
-                      <p role="alert" className="text-sm text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-xl px-3.5 py-2.5">
-                        {customError}
-                      </p>
+                      <p role="alert" className="text-sm text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-xl px-3.5 py-2.5">{customError}</p>
                     )}
 
-                    <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <p className="text-xs text-[#705660] leading-relaxed max-w-[34ch]">
-                        Validation finale sur WhatsApp avec l’atelier ({WHATSAPP_NUMBER_DISPLAY}).
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                      <p className="text-xs text-[#705660] leading-relaxed">
+                        Validation finale sur WhatsApp avec l’atelier. <span className="tabular-nums">{WHATSAPP_NUMBER_DISPLAY}</span>
                       </p>
-                      <button
-                        type="submit"
-                        className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
-                      >
+                      <button type="submit" className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer">
                         <MessageCircle className="w-4 h-4" aria-hidden="true" />
                         <span>Continuer sur WhatsApp</span>
                       </button>
