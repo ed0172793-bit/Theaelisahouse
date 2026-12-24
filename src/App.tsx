@@ -1,4 +1,4 @@
-import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -142,7 +142,6 @@ export default function App() {
   const [isCatalogSeeded, setIsCatalogSeeded] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [adminAuthorized, setAdminAuthorized] = useState(false);
-  const localAdminRef = useRef(false);
   const [adminOrders, setAdminOrders] = useState<OrderRecord[]>([]);
   const [adminCustomRequests, setAdminCustomRequests] = useState<CustomRequest[]>([]);
 
@@ -228,13 +227,7 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void checkAdminAccess(currentUser).then((allowed) => {
-      if (cancelled) return;
-      if (allowed) {
-        localAdminRef.current = false;
-        setAdminAuthorized(true);
-      } else {
-        setAdminAuthorized(localAdminRef.current);
-      }
+      if (!cancelled) setAdminAuthorized(allowed);
     });
     return () => {
       cancelled = true;
@@ -359,8 +352,7 @@ export default function App() {
     setIsAtelierAccessOpen(false);
     clearAtelierUrlHint();
   }, []);
-  const unlockAtelier = useCallback((localBypass = false) => {
-    localAdminRef.current = localBypass;
+  const unlockAtelier = useCallback(() => {
     setAdminAuthorized(true);
     setIsAtelierAccessOpen(false);
     setIsAtelierOpen(true);
@@ -1675,7 +1667,6 @@ export default function App() {
             ownerEmail={currentUser?.email ?? null}
             onClose={closeAdmin}
             onLock={() => {
-              localAdminRef.current = false;
               void signOutOwner();
               setAdminAuthorized(false);
               setIsAtelierOpen(false);

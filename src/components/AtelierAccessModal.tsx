@@ -7,16 +7,11 @@ import {
   signOutOwner,
 } from '../lib/firebase';
 
-// Accès local de secours (UI). Pour que les sauvegardes Firestore fonctionnent,
-// ce même compte doit exister dans Firebase Authentication avec le rôle admin.
-const ADMIN_FALLBACK_EMAIL = 'admin@theaelisahouse.com';
-const ADMIN_FALLBACK_PASSWORD = 'Theaelisa2026!';
-
 interface AtelierAccessModalProps {
   isOpen: boolean;
   currentUser: User | null;
   onClose: () => void;
-  onUnlocked: (localBypass?: boolean) => void;
+  onUnlocked: () => void;
 }
 
 export function AtelierAccessModal({
@@ -77,35 +72,16 @@ export function AtelierAccessModal({
     setLoading(true);
     setError('');
     setAccessDenied(false);
-
-    const matchesFallback =
-      normalizedEmail === ADMIN_FALLBACK_EMAIL.toLowerCase() &&
-      password === ADMIN_FALLBACK_PASSWORD;
-
     try {
       const user = await signInOwnerWithPassword(normalizedEmail, password);
       if (await checkAdminAccess(user)) {
         setPassword('');
         onUnlocked();
-        return;
+      } else {
+        setAccessDenied(true);
+        setError('Ce compte n’est pas autorisé à accéder à cet espace.');
       }
-      if (matchesFallback) {
-        // Compte reconnu localement, mais droits Firestore non confirmés.
-        setPassword('');
-        onUnlocked(true);
-        return;
-      }
-      setAccessDenied(true);
-      setError('Ce compte n’est pas autorisé à accéder à cet espace.');
     } catch (err) {
-      if (matchesFallback) {
-        // Fallback local: ouvre l'UI admin même si Firebase Auth n'est pas configuré.
-        // Les actions Firestore nécessiteront un compte Firebase admin valide.
-        setPassword('');
-        onUnlocked(true);
-        return;
-      }
-
       const code =
         typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
       if (
