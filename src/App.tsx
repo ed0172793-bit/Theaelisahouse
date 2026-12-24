@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Heart,
+  MessageCircle,
   Palette,
   Search,
   ShoppingBag,
@@ -70,6 +71,7 @@ import {
   stripOrderPiiForLocal,
 } from './lib/localStore';
 import { enqueuePendingSubmission, flushPendingSubmissions } from './lib/pendingSync';
+import { openWhatsApp, WHATSAPP_NUMBER_DISPLAY } from './lib/whatsapp';
 
 // Le back-office est chargé à la demande : la boutique publique reste plus légère.
 const AdminDashboard = lazy(() =>
@@ -156,6 +158,7 @@ export default function App() {
   const [customForm, setCustomForm] = useState(INITIAL_CUSTOM_FORM);
   const [customError, setCustomError] = useState('');
   const [lastCustomRef, setLastCustomRef] = useState<string | null>(null);
+  const [lastCustomWhatsAppMessage, setLastCustomWhatsAppMessage] = useState<string>('');
 
   const budgetOptions = useMemo(
     () => getCustomBudgetOptions(currency),
@@ -611,21 +614,43 @@ export default function App() {
 
     setCustomError('');
     const ref = `DA-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const budgetLabel = budgetOptions[customForm.budgetIndex] || budgetOptions[0];
     const newRequest: CustomRequest = {
       id: ref,
       createdAt: new Date().toISOString(),
       status: 'Reçue · Réponse sous 48 h',
       creationType: customForm.creationType,
       preferredColor: customForm.preferredColor,
-      budgetRange: budgetOptions[customForm.budgetIndex] || budgetOptions[0],
+      budgetRange: budgetLabel,
       fullName: customForm.fullName,
       email: customForm.email,
       details: customForm.details,
     };
 
+    const whatsAppMessage = [
+      'Bonjour Theaelisahouse ✨',
+      `Je souhaite faire une demande sur mesure (*${ref}*).`,
+      '',
+      '*Ma demande*',
+      `Type de création : ${newRequest.creationType}`,
+      `Couleurs souhaitées : ${newRequest.preferredColor || 'À préciser ensemble'}`,
+      `Budget estimé : ${newRequest.budgetRange}`,
+      '',
+      '*Mes coordonnées*',
+      `Nom : ${newRequest.fullName}`,
+      `E-mail : ${newRequest.email}`,
+      '',
+      '*Détails du projet*',
+      newRequest.details,
+      '',
+      'Merci beaucoup.',
+    ].join('\n');
+
     setCustomRequests((prev) => [newRequest, ...prev]);
     setLastCustomRef(ref);
+    setLastCustomWhatsAppMessage(whatsAppMessage);
     setCustomForm(INITIAL_CUSTOM_FORM);
+    openWhatsApp(whatsAppMessage);
     enqueuePendingSubmission({ kind: 'custom', record: newRequest });
     void flushPendingSubmissions().then((synced) => {
       if (
@@ -1228,43 +1253,50 @@ export default function App() {
                     <dd className="text-[#35232A] tabular-nums">30 % du devis</dd>
                   </div>
                   <div className="flex justify-between gap-4 py-1">
-                    <dt className="text-[#705660]">Contact atelier</dt>
-                    <dd className="text-[#35232A]">atelier@theaelisahouse.com</dd>
+                    <dt className="text-[#705660]">WhatsApp atelier</dt>
+                    <dd className="text-[#35232A] tabular-nums">{WHATSAPP_NUMBER_DISPLAY}</dd>
                   </div>
                 </dl>
               </Reveal>
 
               <Reveal delay={120} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 shadow-[0_12px_36px_rgba(53,35,42,0.04)]">
                 {lastCustomRef ? (
-                  <div className="py-6 space-y-4">
-                    <div className="flex items-start gap-3">
-                      <Check
-                        className="w-5 h-5 text-[#9F3E60] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
+                  <div className="py-6 space-y-5">
+                    <div className="flex items-start gap-3 p-4 bg-[#FBE9EF]/70 border border-[#E8C5D1] rounded-2xl">
+                      <Check className="w-5 h-5 text-[#9F3E60] shrink-0 mt-0.5" aria-hidden="true" />
                       <div>
                         <h3 className="font-display text-2xl text-[#35232A] tabular-nums">
-                          Demande {lastCustomRef} enregistrée
+                          Demande {lastCustomRef} prête
                         </h3>
                         <p className="text-sm text-[#705660] mt-1.5 leading-relaxed">
-                          Merci pour votre projet chez Theaelisahouse. Nous étudions
-                          la disponibilité des fils et vous répondons sous 48 h ouvrées.
+                          Votre demande a été préparée. Pour la validation finale, envoyez-la sur WhatsApp à l’atelier Theaelisahouse ({WHATSAPP_NUMBER_DISPLAY}).
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-3 pt-2">
+                    <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => openWhatsApp(lastCustomWhatsAppMessage)}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
+                      >
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                        <span>Envoyer sur WhatsApp</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openOrdersDrawer('custom')}
-                        className="px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
+                        className="px-5 py-2.5 min-h-[44px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
                       >
                         Voir mes demandes
                       </button>
                       <button
                         type="button"
-                        onClick={() => setLastCustomRef(null)}
-                        className="px-5 py-2.5 min-h-[40px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                        onClick={() => {
+                          setLastCustomRef(null);
+                          setLastCustomWhatsAppMessage('');
+                        }}
+                        className="px-5 py-2.5 min-h-[44px] text-[#705660] text-sm font-medium hover:text-[#35232A] transition-tactile cursor-pointer"
                       >
                         Nouvelle demande
                       </button>
@@ -1433,15 +1465,16 @@ export default function App() {
                       </p>
                     )}
 
-                    <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
-                      <span className="text-xs text-[#705660]">
-                        Réponse sans engagement sous 48 h ouvrées.
-                      </span>
+                    <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <p className="text-xs text-[#705660] leading-relaxed max-w-[34ch]">
+                        Validation finale sur WhatsApp avec l’atelier ({WHATSAPP_NUMBER_DISPLAY}).
+                      </p>
                       <button
                         type="submit"
-                        className="px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
                       >
-                        Envoyer la demande
+                        <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                        <span>Continuer sur WhatsApp</span>
                       </button>
                     </div>
                   </form>
@@ -1497,6 +1530,15 @@ export default function App() {
             >
               Favoris ({favorites.length})
             </button>
+            <a
+              href="https://wa.me/221709317532"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 hover:text-[#35232A] transition-tactile"
+            >
+              <MessageCircle className="w-4 h-4 text-[#9F3E60]" aria-hidden="true" />
+              <span className="tabular-nums">WhatsApp {WHATSAPP_NUMBER_DISPLAY}</span>
+            </a>
             <label className="sr-only" htmlFor="footer-currency">
               Devise
             </label>

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Minus, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, MessageCircle, Minus, Plus, Trash2, X } from 'lucide-react';
 import {
   CartItem,
   CurrencyCode,
@@ -16,6 +16,7 @@ import {
 } from '../data/products';
 import { ResilientImage } from './ResilientImage';
 import { EMAIL_PATTERN } from '../lib/localStore';
+import { openWhatsApp, WHATSAPP_NUMBER_DISPLAY } from '../lib/whatsapp';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -112,6 +113,41 @@ export function CartDrawer({
     100,
     Math.round((subtotalXof / FREE_SHIPPING_THRESHOLD_XOF) * 100)
   );
+
+  const buildOrderWhatsAppMessage = (order: OrderRecord): string => {
+    const lines = order.items.map(
+      (item) =>
+        `- ${item.quantity} × ${item.name} (${item.swatchName}) — ${formatMoney(item.unitPriceXof * item.quantity, order.currencyCode)}`
+    );
+    const paymentLabel =
+      order.paymentMethod === 'cod'
+        ? 'Paiement à la livraison'
+        : 'Virement ou Mobile Money';
+    const shippingLine = `${order.shipping.address}, ${order.shipping.city}${order.shipping.postalCode ? ` (${order.shipping.postalCode})` : ''}`;
+
+    return [
+      'Bonjour Theaelisahouse ✨',
+      `Je souhaite confirmer ma commande *${order.id}*.`,
+      '',
+      '*Récapitulatif*',
+      ...lines,
+      '',
+      `*Sous-total :* ${formatMoney(order.subtotalXof, order.currencyCode)}`,
+      `*Livraison :* ${order.shippingFeeXof === 0 ? 'Offerte' : formatMoney(order.shippingFeeXof, order.currencyCode)}`,
+      `*Total :* ${formatMoney(order.totalXof, order.currencyCode)}`,
+      '',
+      '*Livraison*',
+      `Nom : ${order.shipping.fullName}`,
+      `Téléphone : ${order.shipping.phone}`,
+      `E-mail : ${order.shipping.email}`,
+      `Adresse : ${shippingLine}`,
+      ...(order.shipping.notes ? [`Note : ${order.shipping.notes}`] : []),
+      '',
+      `*Mode de règlement :* ${paymentLabel}`,
+      '',
+      'Merci beaucoup.',
+    ].join('\n');
+  };
 
   const handleClose = () => {
     if (step === 'confirmed') {
@@ -338,8 +374,8 @@ export function CartDrawer({
               className="flex flex-col gap-5"
             >
               <div className="space-y-4">
-                <p className="text-xs text-[#705660]">
-                  Les commandes Theaelisahouse sont préparées à la main avec soin sous 48 h ouvrées.
+                <p className="text-xs text-[#705660] leading-relaxed">
+                  Vos informations servent à préparer la commande. La validation finale se fait sur WhatsApp avec l’atelier, en un seul message.
                 </p>
 
                 <div>
@@ -397,7 +433,7 @@ export function CartDrawer({
                       onChange={(e) =>
                         setShipping((s) => ({ ...s, phone: e.target.value }))
                       }
-                      placeholder="+225 07 12 34 56 78"
+                      placeholder="+221 70 12 34 56"
                       className="w-full px-3.5 py-2.5 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
                     />
                   </div>
@@ -554,17 +590,17 @@ export function CartDrawer({
 
           {step === 'confirmed' && confirmedOrder && (
             <div className="py-4 flex flex-col gap-6">
-              <div className="flex items-start gap-3 p-4 bg-[#FBE9EF]/80 border border-[#E8C5D1] rounded-sm">
+              <div className="flex items-start gap-3 p-4 bg-[#FBE9EF]/80 border border-[#E8C5D1] rounded-2xl">
                 <CheckCircle2
                   className="w-5 h-5 text-[#9F3E60] shrink-0 mt-0.5"
                   aria-hidden="true"
                 />
                 <div className="text-sm">
                   <p className="font-medium text-[#35232A] tabular-nums">
-                    Commande {confirmedOrder.id} confirmée
+                    Commande {confirmedOrder.id} prête à être envoyée
                   </p>
-                  <p className="text-[#705660] mt-1">
-                    Merci {confirmedOrder.shipping.fullName}. Votre création est enregistrée pour préparation chez Theaelisahouse.
+                  <p className="text-[#705660] mt-1 leading-relaxed">
+                    Merci {confirmedOrder.shipping.fullName}. Il ne reste plus qu’à valider votre commande sur WhatsApp pour la transmettre à l’atelier.
                   </p>
                 </div>
               </div>
@@ -581,10 +617,7 @@ export function CartDrawer({
                         {item.quantity} × {item.name} ({item.swatchName})
                       </span>
                       <span className="tabular-nums text-[#35232A] shrink-0">
-                        {formatMoney(
-                          item.unitPriceXof * item.quantity,
-                          currency
-                        )}
+                        {formatMoney(item.unitPriceXof * item.quantity, currency)}
                       </span>
                     </li>
                   ))}
@@ -596,43 +629,43 @@ export function CartDrawer({
                 </div>
                 {currency !== 'XOF' && (
                   <p className="text-xs text-[#705660] tabular-nums">
-                    Équivalent principal :{' '}
-                    {formatMoney(confirmedOrder.totalXof, 'XOF')}
+                    Équivalent principal : {formatMoney(confirmedOrder.totalXof, 'XOF')}
                   </p>
                 )}
 
-                <div className="pt-2 text-xs text-[#705660] space-y-1">
-                  <p>
-                    Livraison : {confirmedOrder.shipping.address},{' '}
-                    {confirmedOrder.shipping.city}
-                    {confirmedOrder.shipping.postalCode
-                      ? ` (${confirmedOrder.shipping.postalCode})`
-                      : ''}
-                  </p>
-                  <p>
-                    Règlement :{' '}
-                    {confirmedOrder.paymentMethod === 'cod'
-                      ? 'Paiement à la livraison'
-                      : 'Virement ou Mobile Money'}
-                  </p>
+                <div className="pt-2 text-xs text-[#705660] space-y-1.5 leading-relaxed">
+                  <p><span className="text-[#35232A]">Livraison :</span> {confirmedOrder.shipping.address}, {confirmedOrder.shipping.city}{confirmedOrder.shipping.postalCode ? ` (${confirmedOrder.shipping.postalCode})` : ''}</p>
+                  <p><span className="text-[#35232A]">Règlement :</span> {confirmedOrder.paymentMethod === 'cod' ? 'Paiement à la livraison' : 'Virement ou Mobile Money'}</p>
+                  <p><span className="text-[#35232A]">WhatsApp atelier :</span> {WHATSAPP_NUMBER_DISPLAY}</p>
                 </div>
               </div>
 
               <div className="flex flex-col gap-2.5 pt-2">
                 <button
                   type="button"
+                  onClick={() => openWhatsApp(buildOrderWhatsAppMessage(confirmedOrder))}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>Finaliser sur WhatsApp</span>
+                </button>
+                <p className="text-[11px] text-[#705660] text-center leading-relaxed px-2">
+                  Le message récapitulatif s’ouvre prêt à être envoyé. Vous pourrez encore le modifier avant l’envoi.
+                </p>
+                <button
+                  type="button"
                   onClick={() => {
                     handleClose();
                     onViewOrders();
                   }}
-                  className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer"
+                  className="w-full px-5 py-3 min-h-[44px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
                 >
-                  Suivre mes commandes
+                  Voir mes commandes
                 </button>
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="w-full px-5 py-3 min-h-[44px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium btn-lisse hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                  className="w-full px-5 py-2.5 min-h-[40px] text-[#705660] text-sm font-medium hover:text-[#35232A] transition-tactile cursor-pointer"
                 >
                   Retour à la boutique
                 </button>
@@ -684,7 +717,7 @@ export function CartDrawer({
                 form="checkout-form"
                 className="w-full px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer tabular-nums"
               >
-                Confirmer · {formatMoney(totalXof, currency)}
+                Valider la commande · {formatMoney(totalXof, currency)}
               </button>
             )}
           </div>
