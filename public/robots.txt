@@ -1,4 +1,4 @@
 ﻿User-agent: *
 Allow: /
 
-Sitemap: https://theaelisahouse.com/sitemap.xml
+Sitemap: https://theaelisahouse.vercel.app/sitemap.xml
