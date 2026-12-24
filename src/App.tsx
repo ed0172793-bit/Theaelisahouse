@@ -1,0 +1,1472 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  ArrowRight,
+  Check,
+  Heart,
+  Search,
+  ShoppingBag,
+} from 'lucide-react';
+import {
+  CartItem,
+  CurrencyCode,
+  CustomRequest,
+  OrderRecord,
+  PaymentMethod,
+  Product,
+  ProductCategory,
+  ShippingDetails,
+} from './types/store';
+import {
+  CATEGORIES,
+  CLIENT_TESTIMONIAL,
+  CRAFTSMANSHIP_STEPS,
+  CURRENCIES,
+  formatMoney,
+  FREE_SHIPPING_THRESHOLD_XOF,
+  getCustomBudgetOptions,
+  HERO_IMAGE,
+  PRODUCTS,
+  STANDARD_SHIPPING_FEE_XOF,
+  YARN_LIBRARY,
+} from './data/products';
+import { Header } from './components/Header';
+import { ProductModal } from './components/ProductModal';
+import { CartDrawer } from './components/CartDrawer';
+import { OrdersDrawer } from './components/OrdersDrawer';
+import { AtelierDrawer } from './components/AtelierDrawer';
+import { AtelierAccessModal } from './components/AtelierAccessModal';
+import { ResilientImage } from './components/ResilientImage';
+import { StitchMotif } from './components/StitchMotif';
+import {
+  auth,
+  createCustomRequestInFirestore,
+  createOrderInFirestore,
+  deleteProductFromFirestore,
+  isOwnerUser,
+  saveProductToFirestore,
+  seedDefaultProducts,
+  signOutOwner,
+  subscribeAdminCustomRequests,
+  subscribeAdminOrders,
+  subscribeProducts,
+  testConnection,
+  updateCustomRequestStatusInFirestore,
+  updateOrderStatusInFirestore,
+} from './lib/firebase';
+
+const STORAGE_KEYS = {
+  cart: 'aelisa_house_cart_v1',
+  favorites: 'aelisa_house_favorites_v1',
+  orders: 'aelisa_house_orders_v1',
+  custom: 'aelisa_house_custom_v1',
+  currency: 'aelisa_house_currency_v1',
+};
+
+function readStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+type SortOption = 'featured' | 'price-asc' | 'price-desc';
+
+const INITIAL_CUSTOM_FORM = {
+  creationType: 'Sac ou cabas',
+  preferredColor: 'Rose poudré ou crème vanille',
+  budgetIndex: 1,
+  fullName: '',
+  email: '',
+  details: '',
+};
+
+export default function App() {
+  const [currency, setCurrency] = useState<CurrencyCode>(() => {
+    const stored = readStorage<CurrencyCode>(STORAGE_KEYS.currency, 'XOF');
+    return CURRENCIES.some((c) => c.code === stored) ? stored : 'XOF';
+  });
+
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [isCatalogSeeded, setIsCatalogSeeded] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [adminOrders, setAdminOrders] = useState<OrderRecord[]>([]);
+  const [adminCustomRequests, setAdminCustomRequests] = useState<CustomRequest[]>([]);
+
+  const [cart, setCart] = useState<CartItem[]>(() =>
+    readStorage<CartItem[]>(STORAGE_KEYS.cart, [])
+  );
+  const [favorites, setFavorites] = useState<string[]>(() =>
+    readStorage<string[]>(STORAGE_KEYS.favorites, [])
+  );
+  const [orders, setOrders] = useState<OrderRecord[]>(() =>
+    readStorage<OrderRecord[]>(STORAGE_KEYS.orders, [])
+  );
+  const [customRequests, setCustomRequests] = useState<CustomRequest[]>(() =>
+    readStorage<CustomRequest[]>(STORAGE_KEYS.custom, [])
+  );
+
+  const [selectedCategory, setSelectedCategory] = useState<
+    'Tout' | ProductCategory
+  >('Tout');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isOrdersOpen, setIsOrdersOpen] = useState(false);
+  const [isAtelierOpen, setIsAtelierOpen] = useState(false);
+  const [isAtelierAccessOpen, setIsAtelierAccessOpen] = useState(false);
+  const [ordersInitialTab, setOrdersInitialTab] = useState<
+    'orders' | 'favorites' | 'custom'
+  >('orders');
+
+  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+
+  const [customForm, setCustomForm] = useState(INITIAL_CUSTOM_FORM);
+  const [customError, setCustomError] = useState('');
+  const [lastCustomRef, setLastCustomRef] = useState<string | null>(null);
+
+  const budgetOptions = useMemo(
+    () => getCustomBudgetOptions(currency),
+    [currency]
+  );
+
+  // Boot Firestore connectivity check and real-time public catalog listener
+  useEffect(() => {
+    void testConnection();
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+    });
+
+    const unsubscribeProducts = subscribeProducts(
+      (liveProducts) => {
+        if (liveProducts.length > 0) {
+          setProducts(liveProducts);
+          setIsCatalogSeeded(true);
+        } else {
+          setProducts(PRODUCTS);
+          setIsCatalogSeeded(false);
+        }
+      },
+      () => {
+        setToast({
+          message: 'Connexion temps réel interrompue, affichage local temporaire.',
+        });
+      }
+    );
+
+    return () => {
+      unsubscribeAuth();
+      unsubscribeProducts();
+    };
+  }, []);
+
+  // Subscribe to incoming orders & custom requests only when verified owner is signed in
+  const ownerAuthorized = isOwnerUser(currentUser);
+  const currentUid = currentUser?.uid ?? null;
+
+  useEffect(() => {
+    if (!ownerAuthorized || !currentUid) {
+      setAdminOrders([]);
+      setAdminCustomRequests([]);
+      return;
+    }
+
+    const unsubOrders = subscribeAdminOrders(
+      (liveOrders) => setAdminOrders(liveOrders),
+      (err) => console.error('Admin orders listener error:', err)
+    );
+    const unsubCustom = subscribeAdminCustomRequests(
+      (liveRequests) => setAdminCustomRequests(liveRequests),
+      (err) => console.error('Admin custom requests listener error:', err)
+    );
+
+    return () => {
+      unsubOrders();
+      unsubCustom();
+    };
+  }, [ownerAuthorized, currentUid]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.currency,
+        JSON.stringify(currency)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [currency]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.favorites,
+        JSON.stringify(favorites)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [favorites]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.custom,
+        JSON.stringify(customRequests)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customRequests]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  // Private owner-only access via #atelier, ?atelier, or Ctrl+Shift+A / Cmd+Shift+A
+  useEffect(() => {
+    const requestPrivateAtelier = () => {
+      if (ownerAuthorized) {
+        setIsAtelierOpen(true);
+      } else {
+        setIsAtelierAccessOpen(true);
+      }
+    };
+
+    const checkUrlTrigger = () => {
+      const hash = window.location.hash.toLowerCase();
+      const params = new URLSearchParams(window.location.search);
+      if (hash === '#atelier' || params.has('atelier')) {
+        requestPrivateAtelier();
+      }
+    };
+
+    checkUrlTrigger();
+    window.addEventListener('hashchange', checkUrlTrigger);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === 'a'
+      ) {
+        event.preventDefault();
+        requestPrivateAtelier();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('hashchange', checkUrlTrigger);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [ownerAuthorized]);
+
+  const clearAtelierUrlHint = () => {
+    const params = new URLSearchParams(window.location.search);
+    if (window.location.hash.toLowerCase() === '#atelier' || params.has('atelier')) {
+      params.delete('atelier');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  };
+
+  const cartCount = useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart]
+  );
+
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const list = products.filter((product) => {
+      const matchesCategory =
+        selectedCategory === 'Tout' || product.category === selectedCategory;
+      if (!matchesCategory) return false;
+      if (!query) return true;
+      return (
+        product.name.toLowerCase().includes(query) ||
+        product.category.toLowerCase().includes(query) ||
+        product.shortDescription.toLowerCase().includes(query) ||
+        product.composition.toLowerCase().includes(query)
+      );
+    });
+
+    const sorted = [...list];
+    if (sortBy === 'price-asc') {
+      sorted.sort((a, b) => a.priceXof - b.priceXof);
+    } else if (sortBy === 'price-desc') {
+      sorted.sort((a, b) => b.priceXof - a.priceXof);
+    } else {
+      sorted.sort((a, b) => a.featuredRank - b.featuredRank);
+    }
+    return sorted;
+  }, [products, selectedCategory, searchQuery, sortBy]);
+
+  const showCustomCardInGrid =
+    selectedCategory === 'Tout' &&
+    searchQuery.trim() === '' &&
+    filteredProducts.length % 3 === 2;
+
+  const handleSaveProduct = async (saved: Product, isNew: boolean) => {
+    if (!currentUser || !isOwnerUser(currentUser)) {
+      throw new Error('Non autorisé');
+    }
+    const savedDoc = await saveProductToFirestore(
+      { ...saved, featuredRank: isNew ? 0 : saved.featuredRank },
+      isNew,
+      currentUser.uid
+    );
+    if (selectedProduct && selectedProduct.id === savedDoc.id) {
+      setSelectedProduct(savedDoc);
+    }
+    setToast({
+      message: isNew
+        ? `« ${savedDoc.name} » publié en temps réel.`
+        : `« ${savedDoc.name} » mis à jour sur tous les appareils.`,
+    });
+  };
+
+  const handleDeleteProduct = async (productId: string) => {
+    const removed = products.find((p) => p.id === productId);
+    await deleteProductFromFirestore(productId);
+    setCart((prev) => prev.filter((item) => item.productId !== productId));
+    setFavorites((prev) => prev.filter((id) => id !== productId));
+    if (selectedProduct?.id === productId) setSelectedProduct(null);
+    if (removed) {
+      setToast({
+        message: `« ${removed.name} » retiré pour toutes les visiteuses.`,
+      });
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    if (!currentUser || !isOwnerUser(currentUser)) return;
+    await seedDefaultProducts(currentUser.uid, PRODUCTS);
+    setToast({
+      message: 'Les 5 modèles de départ sont maintenant synchronisés en temps réel.',
+    });
+  };
+
+  const handleUpdateOrderStatus = async (orderId: string, status: string) => {
+    await updateOrderStatusInFirestore(orderId, status);
+    setToast({
+      message: `Statut de ${orderId} mis à jour.`,
+    });
+  };
+
+  const handleUpdateCustomStatus = async (requestId: string, status: string) => {
+    await updateCustomRequestStatusInFirestore(requestId, status);
+    setToast({
+      message: `Statut du devis ${requestId} mis à jour.`,
+    });
+  };
+
+  const handleAddToCart = (
+    productId: string,
+    swatchId: string,
+    quantity = 1
+  ) => {
+    const product = products.find((p) => p.id === productId);
+    if (!product) return;
+
+    setCart((prev) => {
+      const existing = prev.find(
+        (item) => item.productId === productId && item.swatchId === swatchId
+      );
+      if (existing) {
+        return prev.map((item) =>
+          item.productId === productId && item.swatchId === swatchId
+            ? { ...item, quantity: Math.min(10, item.quantity + quantity) }
+            : item
+        );
+      }
+      return [...prev, { productId, swatchId, quantity }];
+    });
+
+    setRecentlyAddedId(productId);
+    window.setTimeout(() => {
+      setRecentlyAddedId((curr) => (curr === productId ? null : curr));
+    }, 1400);
+
+    setToast({
+      message: `${product.name} ajouté au panier.`,
+      actionLabel: 'Voir le panier',
+      onAction: () => {
+        setToast(null);
+        setIsCartOpen(true);
+      },
+    });
+  };
+
+  const handleUpdateQuantity = (
+    productId: string,
+    swatchId: string,
+    delta: number
+  ) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.productId === productId && item.swatchId === swatchId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const handleRemoveItem = (productId: string, swatchId: string) => {
+    setCart((prev) =>
+      prev.filter(
+        (item) => !(item.productId === productId && item.swatchId === swatchId)
+      )
+    );
+  };
+
+  const handleToggleFavorite = (productId: string) => {
+    setFavorites((prev) => {
+      const exists = prev.includes(productId);
+      const next = exists
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+      setToast({
+        message: exists
+          ? 'Création retirée de vos favoris.'
+          : 'Création enregistrée dans vos favoris.',
+        actionLabel: 'Voir',
+        onAction: () => {
+          setToast(null);
+          setOrdersInitialTab('favorites');
+          setIsOrdersOpen(true);
+        },
+      });
+      return next;
+    });
+  };
+
+  const handlePlaceOrder = (
+    shipping: ShippingDetails,
+    paymentMethod: PaymentMethod
+  ): OrderRecord => {
+    const snapshots = cart
+      .map((item) => {
+        const product = products.find((p) => p.id === item.productId);
+        if (!product) return null;
+        const swatch =
+          product.swatches.find((s) => s.id === item.swatchId) ||
+          product.swatches[0];
+        return {
+          productId: product.id,
+          name: product.name,
+          swatchName: swatch.name,
+          swatchHex: swatch.hex,
+          unitPriceXof: product.priceXof,
+          quantity: item.quantity,
+          image: product.image,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+    const subtotalXof = snapshots.reduce(
+      (sum, entry) => sum + entry.unitPriceXof * entry.quantity,
+      0
+    );
+    const shippingFeeXof =
+      subtotalXof >= FREE_SHIPPING_THRESHOLD_XOF
+        ? 0
+        : STANDARD_SHIPPING_FEE_XOF;
+    const uniqueCode = `${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const newOrder: OrderRecord = {
+      id: `AH-${uniqueCode}`,
+      createdAt: new Date().toISOString(),
+      status: 'Confirmée · En préparation',
+      paymentMethod,
+      currencyCode: currency,
+      subtotalXof,
+      shippingFeeXof,
+      totalXof: subtotalXof + shippingFeeXof,
+      shipping: {
+        ...shipping,
+        notes: shipping.notes || '',
+        postalCode: shipping.postalCode || '',
+      },
+      items: snapshots,
+    };
+
+    setOrders((prev) => [newOrder, ...prev]);
+    setCart([]);
+    void createOrderInFirestore(newOrder).catch(() => {
+      setToast({
+        message: 'Commande enregistrée localement (synchronisation en attente).',
+      });
+    });
+    return newOrder;
+  };
+
+  const handleCustomSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (
+      !customForm.fullName.trim() ||
+      !customForm.email.trim() ||
+      !customForm.details.trim()
+    ) {
+      setCustomError(
+        'Merci de préciser votre nom, votre e-mail et quelques détails sur la pièce souhaitée.'
+      );
+      return;
+    }
+    if (!customForm.email.includes('@')) {
+      setCustomError('Veuillez saisir une adresse e-mail valide.');
+      return;
+    }
+
+    setCustomError('');
+    const ref = `DA-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const newRequest: CustomRequest = {
+      id: ref,
+      createdAt: new Date().toISOString(),
+      status: 'Reçue · Réponse sous 48 h',
+      creationType: customForm.creationType,
+      preferredColor: customForm.preferredColor,
+      budgetRange: budgetOptions[customForm.budgetIndex] || budgetOptions[0],
+      fullName: customForm.fullName,
+      email: customForm.email,
+      details: customForm.details,
+    };
+
+    setCustomRequests((prev) => [newRequest, ...prev]);
+    setLastCustomRef(ref);
+    setCustomForm(INITIAL_CUSTOM_FORM);
+    void createCustomRequestInFirestore(newRequest).catch(() => {
+      setToast({
+        message: 'Demande enregistrée localement (synchronisation en attente).',
+      });
+    });
+  };
+
+  const openOrdersDrawer = (tab: 'orders' | 'favorites' | 'custom') => {
+    setOrdersInitialTab(tab);
+    setIsOrdersOpen(true);
+  };
+
+  return (
+    <div id="accueil" className="min-h-screen flex flex-col bg-[#FDF8F9] text-[#35232A]">
+      <Header
+        cartCount={cartCount}
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenOrders={() => openOrdersDrawer('orders')}
+      />
+
+      <main className="flex-1">
+        {/* Section 1: Storefront Hero */}
+        <section className="max-w-[1200px] mx-auto px-5 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+            {/* Left Editorial Column */}
+            <div className="lg:col-span-5 flex flex-col justify-center gap-6">
+              <p className="text-xs text-[#705660] tracking-wide">
+                Theaelisahouse · Créations crochetées à la main
+              </p>
+
+              <h1 className="font-display text-[clamp(2.35rem,4vw,3.65rem)] leading-[1.08] font-normal tracking-tight text-[#35232A] balance-text">
+                Pièces au crochet{' '}
+                <em className="italic text-[#9F3E60]">faites avec douceur</em>,
+                en petites séries.
+              </h1>
+
+              <p className="text-[16px] leading-[1.65] text-[#705660] max-w-[46ch]">
+                Cabas délicats, mailles féminines et accessoires façonnés à la
+                main avec des fils doux et lumineux — affichés en FCFA avec
+                conversion instantanée vers d’autres devises.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-5 pt-2">
+                <a
+                  href="#boutique"
+                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile whitespace-nowrap"
+                >
+                  <span>Découvrir la boutique</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+
+                <a
+                  href="#sur-mesure"
+                  className="text-sm font-medium text-[#35232A] underline underline-offset-8 decoration-[#9F3E60]/55 hover:decoration-[#9F3E60] transition-tactile whitespace-nowrap"
+                >
+                  Commander sur mesure
+                </a>
+              </div>
+            </div>
+
+            {/* Right Hero Photography */}
+            <div className="lg:col-span-7 bg-[#F6ECEF] rounded-sm overflow-hidden">
+              <div className="w-full aspect-[4/3] lg:h-full">
+                <ResilientImage
+                  src={HERO_IMAGE.src}
+                  alt={HERO_IMAGE.alt}
+                  fallbackLabel="Atelier Theaelisahouse"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 4-column studio commitment row below hero split */}
+          <dl className="mt-12 pt-8 border-t border-[#E8D5DB] grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6">
+            <div>
+              <dt className="text-sm font-medium text-[#35232A]">
+                100 % fait main
+              </dt>
+              <dd className="text-xs text-[#705660] mt-1 tabular-nums">
+                6 à 22 h de crochet par pièce
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-[#35232A]">
+                Teintes &amp; fils doux
+              </dt>
+              <dd className="text-xs text-[#705660] mt-1">
+                Coton peigné, raphia et mérinos
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-[#35232A]">
+                Livraison offerte
+              </dt>
+              <dd className="text-xs text-[#705660] mt-1 tabular-nums">
+                Dès {formatMoney(FREE_SHIPPING_THRESHOLD_XOF, currency)} d’achat
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-[#35232A]">
+                Prix multi-devises
+              </dt>
+              <dd className="text-xs text-[#705660] mt-1">
+                FCFA principal · EUR, USD, CAD
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        {/* Section 2: Featured Collection Grid */}
+        <section
+          id="boutique"
+          className="scroll-mt-20 border-t border-[#E8D5DB] bg-[#FDF8F9]"
+        >
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+              <div>
+                <p className="text-xs text-[#705660] mb-2">
+                  Collection Theaelisahouse · Prix de base en FCFA
+                </p>
+                <h2 className="font-display text-3xl sm:text-[36px] font-normal tracking-tight text-[#35232A] balance-text">
+                  Nos créations disponibles
+                </h2>
+              </div>
+
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+                <div className="relative">
+                  <Search
+                    className="w-4 h-4 text-[#705660] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Rechercher une pièce, un fil…"
+                    aria-label="Rechercher une création"
+                    className="w-full sm:w-52 pl-9 pr-3 py-2 min-h-[40px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/70 focus:border-[#9F3E60]"
+                  />
+                </div>
+
+                <label className="sr-only" htmlFor="catalog-sort">
+                  Trier les créations
+                </label>
+                <select
+                  id="catalog-sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="px-3 py-2 min-h-[40px] bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+                >
+                  <option value="featured">En vedette</option>
+                  <option value="price-asc">Prix croissant</option>
+                  <option value="price-desc">Prix décroissant</option>
+                </select>
+
+                <label className="sr-only" htmlFor="catalog-currency">
+                  Choisir la devise
+                </label>
+                <select
+                  id="catalog-currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+                  aria-label="Choisir la devise d’affichage"
+                  className="px-3 py-2 min-h-[40px] bg-[#FBE9EF] border border-[#E2BCC9] rounded-sm text-sm font-medium text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      Devise : {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Interactive Category Filter Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 mb-8 border-b border-[#E8D5DB]">
+              <div
+                role="group"
+                aria-label="Filtrer par catégorie"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {CATEGORIES.map((category) => {
+                  const isActive = selectedCategory === category;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setSelectedCategory(category)}
+                      className={`px-4 py-2 min-h-[40px] text-sm font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
+                        isActive
+                          ? 'bg-[#9F3E60] text-[#FDF8F9]'
+                          : 'bg-[#F6ECEF] text-[#705660] hover:text-[#35232A] hover:bg-[#FBE9EF]'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {currency !== 'XOF' && (
+                <p className="text-xs text-[#705660]">
+                  Conversion indicative depuis le FCFA.
+                </p>
+              )}
+            </div>
+
+            {filteredProducts.length === 0 ? (
+              <div className="py-20 text-center border border-[#E8D5DB] rounded-sm bg-[#F6ECEF]/50">
+                <p className="font-display text-2xl text-[#35232A]">
+                  Aucune création ne correspond à votre recherche.
+                </p>
+                <p className="text-sm text-[#705660] mt-2">
+                  Essayez un autre mot-clé ou réinitialisez les filtres.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('Tout');
+                    setSearchQuery('');
+                    setSortBy('featured');
+                  }}
+                  className="mt-5 px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                >
+                  Afficher toute la collection
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+                {filteredProducts.map((product) => {
+                  const defaultSwatch =
+                    product.swatches.find((s) => s.inStock) ||
+                    product.swatches[0];
+                  const isFav = favorites.includes(product.id);
+                  const isAdded = recentlyAddedId === product.id;
+
+                  return (
+                    <article
+                      key={product.id}
+                      className="group flex flex-col transition-tactile hover:-translate-y-0.5"
+                    >
+                      <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-sm overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProduct(product)}
+                          className="block w-full h-full cursor-pointer text-left"
+                          aria-label={`Voir la fiche de ${product.name}`}
+                        >
+                          <ResilientImage
+                            src={product.image}
+                            alt={product.imageAlt}
+                            fallbackLabel={product.name}
+                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFavorite(product.id)}
+                          aria-label={
+                            isFav
+                              ? `Retirer ${product.name} des favoris`
+                              : `Ajouter ${product.name} aux favoris`
+                          }
+                          aria-pressed={isFav}
+                          className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-sm transition-tactile cursor-pointer ${
+                            isFav
+                              ? 'bg-[#9F3E60] text-[#FDF8F9]'
+                              : 'bg-[#FDF8F9]/90 text-[#35232A] hover:bg-[#FFFFFF]'
+                          }`}
+                        >
+                          <Heart
+                            className="w-4 h-4"
+                            fill={isFav ? 'currentColor' : 'none'}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+
+                      <div className="pt-4 flex-1 flex flex-col">
+                        <div className="flex items-center gap-2 text-xs text-[#705660]">
+                          <span>{product.category}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{product.availabilityLabel}</span>
+                        </div>
+
+                        <div className="mt-1.5 flex items-baseline justify-between gap-4">
+                          <h3 className="text-[16px] font-semibold text-[#35232A]">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProduct(product)}
+                              className="text-left hover:underline underline-offset-4 decoration-[#9F3E60]/60 cursor-pointer"
+                            >
+                              {product.name}
+                            </button>
+                          </h3>
+                          <span className="text-[15px] font-semibold text-[#35232A] tabular-nums shrink-0">
+                            {formatMoney(product.priceXof, currency)}
+                          </span>
+                        </div>
+
+                        {currency !== 'XOF' && (
+                          <p className="text-right text-[11px] text-[#705660] tabular-nums mt-0.5">
+                            {formatMoney(product.priceXof, 'XOF')}
+                          </p>
+                        )}
+
+                        <p className="mt-1.5 text-sm text-[#705660] leading-relaxed line-clamp-2">
+                          {product.shortDescription}
+                        </p>
+
+                        <div className="mt-auto pt-4 flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-1.5">
+                            {product.swatches.map((swatch) => (
+                              <span
+                                key={swatch.id}
+                                title={swatch.name}
+                                className="inline-block w-3.5 h-3.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: swatch.hex }}
+                              />
+                            ))}
+                            <span className="ml-1 text-xs text-[#705660] tabular-nums">
+                              {product.swatches.length} coloris
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAddToCart(product.id, defaultSwatch.id, 1)
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
+                              isAdded
+                                ? 'bg-[#9F3E60] text-[#FDF8F9]'
+                                : 'bg-[#FBE9EF] text-[#35232A] hover:bg-[#9F3E60] hover:text-[#FDF8F9]'
+                            }`}
+                          >
+                            {isAdded ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Ajouté</span>
+                              </>
+                            ) : (
+                              <>
+                                <ShoppingBag
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Ajouter</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {/* Symmetrical 6th Commission Card */}
+                {showCustomCardInGrid && (
+                  <article className="flex flex-col justify-between p-7 bg-[#9F3E60] text-[#FDF8F9] rounded-sm min-h-[360px]">
+                    <div className="flex items-center justify-between gap-4 text-[#FBE9EF]/90">
+                      <span className="text-xs">Atelier · Commande unique</span>
+                      <StitchMotif variant="shell" className="w-12 h-8" />
+                    </div>
+
+                    <div className="py-6 space-y-3">
+                      <h3 className="font-display text-2xl sm:text-[28px] leading-tight font-normal tracking-tight balance-text">
+                        Une couleur poudrée, une taille ou un cadeau sur mesure ?
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#FDF8F9]/90">
+                        Confiez-nous votre envie : nous crochetons votre pièce
+                        selon votre palette favorite et vos dimensions. Délai :
+                        2 à 3 semaines.
+                      </p>
+                    </div>
+
+                    <a
+                      href="#sur-mesure"
+                      className="inline-flex items-center justify-between gap-3 px-4 py-3 min-h-[44px] bg-[#FDF8F9] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#FBE9EF] transition-tactile"
+                    >
+                      <span>Demander un devis</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </a>
+                  </article>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Section 3: Craftsmanship & Yarn Library */}
+        <section
+          id="savoir-faire"
+          className="scroll-mt-20 border-t border-[#E8D5DB] bg-[#F6ECEF]/65"
+        >
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+              {/* Left Narrative Pillars + Testimonial */}
+              <div className="lg:col-span-6 space-y-10">
+                <div>
+                  <p className="text-xs text-[#705660] mb-2">
+                    Savoir-faire · Theaelisahouse
+                  </p>
+                  <h2 className="font-display text-3xl sm:text-[36px] font-normal tracking-tight text-[#35232A] balance-text">
+                    Le charme patient d’une maille faite à la main.
+                  </h2>
+                </div>
+
+                <div className="divide-y divide-[#E8D5DB] border-t border-b border-[#E8D5DB]">
+                  {CRAFTSMANSHIP_STEPS.map((step) => (
+                    <div key={step.number} className="py-6">
+                      <h3 className="text-base font-semibold text-[#35232A] tabular-nums">
+                        {step.number} {step.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#705660] max-w-[54ch]">
+                        {step.body}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Adjacent attributable testimonial */}
+                <figure className="pt-2 space-y-3">
+                  <blockquote className="font-display italic text-xl leading-[1.45] font-normal text-[#35232A]">
+                    {CLIENT_TESTIMONIAL.quote}
+                  </blockquote>
+                  <figcaption className="text-xs text-[#705660]">
+                    <span className="font-medium text-[#35232A]">
+                      {CLIENT_TESTIMONIAL.author}
+                    </span>{' '}
+                    · {CLIENT_TESTIMONIAL.context}
+                  </figcaption>
+                </figure>
+              </div>
+
+              {/* Right Yarn & Stitch Specification Cards */}
+              <div className="lg:col-span-6 space-y-4">
+                <p className="text-xs text-[#705660] mb-3">
+                  Matières &amp; schémas de points utilisés
+                </p>
+
+                {YARN_LIBRARY.map((yarn) => (
+                  <div
+                    key={yarn.id}
+                    className="p-6 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm flex items-start justify-between gap-6"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: yarn.swatchHex }}
+                          aria-hidden="true"
+                        />
+                        <h3 className="text-base font-semibold text-[#35232A]">
+                          {yarn.name}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#705660]">{yarn.origin}</p>
+                      <p className="text-sm text-[#705660] leading-relaxed max-w-[42ch]">
+                        {yarn.note}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-[#9F3E60] pt-1">
+                      <StitchMotif
+                        variant={yarn.stitchType}
+                        className="w-16 h-10"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 4: Custom Order Request */}
+        <section
+          id="sur-mesure"
+          className="scroll-mt-20 border-t border-[#E8D5DB] bg-[#FDF8F9]"
+        >
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+              <div className="lg:col-span-5 space-y-4">
+                <p className="text-xs text-[#705660]">Commandes spéciales</p>
+                <h2 className="font-display text-3xl sm:text-[36px] font-normal tracking-tight text-[#35232A] balance-text">
+                  Imaginer une création rien que pour vous.
+                </h2>
+                <p className="text-[15px] leading-relaxed text-[#705660] max-w-[44ch]">
+                  Décrivez le modèle, la teinte et les dimensions souhaitées.
+                  Nous vous envoyons une proposition détaillée avec estimation
+                  en FCFA (ou dans votre devise) et délai sous 48 heures.
+                </p>
+
+                <dl className="pt-4 space-y-2 text-sm border-t border-[#E8D5DB]">
+                  <div className="flex justify-between gap-4 py-1">
+                    <dt className="text-[#705660]">Délai de confection</dt>
+                    <dd className="text-[#35232A] tabular-nums">
+                      2 à 3 semaines
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4 py-1">
+                    <dt className="text-[#705660]">Acompte à la validation</dt>
+                    <dd className="text-[#35232A] tabular-nums">30 % du devis</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 py-1">
+                    <dt className="text-[#705660]">Contact atelier</dt>
+                    <dd className="text-[#35232A]">atelier@theaelisahouse.com</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm p-6 sm:p-8">
+                {lastCustomRef ? (
+                  <div className="py-6 space-y-4">
+                    <div className="flex items-start gap-3">
+                      <Check
+                        className="w-5 h-5 text-[#9F3E60] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <h3 className="font-display text-2xl text-[#35232A] tabular-nums">
+                          Demande {lastCustomRef} enregistrée
+                        </h3>
+                        <p className="text-sm text-[#705660] mt-1.5 leading-relaxed">
+                          Merci pour votre projet chez Theaelisahouse. Nous étudions
+                          la disponibilité des fils et vous répondons sous 48 h ouvrées.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => openOrdersDrawer('custom')}
+                        className="px-5 py-2.5 min-h-[40px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile cursor-pointer"
+                      >
+                        Voir mes demandes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLastCustomRef(null)}
+                        className="px-5 py-2.5 min-h-[40px] border border-[#E8D5DB] text-[#35232A] text-sm font-medium rounded-sm hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                      >
+                        Nouvelle demande
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleCustomSubmit} className="space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="custom-type"
+                          className="block text-sm font-medium text-[#35232A] mb-1.5"
+                        >
+                          Type de création
+                        </label>
+                        <select
+                          id="custom-type"
+                          value={customForm.creationType}
+                          onChange={(e) =>
+                            setCustomForm((f) => ({
+                              ...f,
+                              creationType: e.target.value,
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+                        >
+                          <option value="Sac ou cabas">Sac ou cabas</option>
+                          <option value="Cardigan ou vêtement">
+                            Cardigan ou vêtement
+                          </option>
+                          <option value="Plaid ou décoration">
+                            Plaid ou décoration
+                          </option>
+                          <option value="Accessoire ou cadeau">
+                            Accessoire ou cadeau
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="custom-budget"
+                          className="block text-sm font-medium text-[#35232A] mb-1.5"
+                        >
+                          Budget indicatif
+                        </label>
+                        <select
+                          id="custom-budget"
+                          value={customForm.budgetIndex}
+                          onChange={(e) =>
+                            setCustomForm((f) => ({
+                              ...f,
+                              budgetIndex: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer tabular-nums"
+                        >
+                          {budgetOptions.map((label, idx) => (
+                            <option key={idx} value={idx}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="custom-color"
+                        className="block text-sm font-medium text-[#35232A] mb-1.5"
+                      >
+                        Palette de couleurs souhaitée
+                      </label>
+                      <input
+                        id="custom-color"
+                        type="text"
+                        value={customForm.preferredColor}
+                        onChange={(e) =>
+                          setCustomForm((f) => ({
+                            ...f,
+                            preferredColor: e.target.value,
+                          }))
+                        }
+                        placeholder="Ex. : rose poudré, lilas doux, crème nacrée…"
+                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="custom-name"
+                          className="block text-sm font-medium text-[#35232A] mb-1.5"
+                        >
+                          Votre nom *
+                        </label>
+                        <input
+                          id="custom-name"
+                          type="text"
+                          required
+                          value={customForm.fullName}
+                          onChange={(e) =>
+                            setCustomForm((f) => ({
+                              ...f,
+                              fullName: e.target.value,
+                            }))
+                          }
+                          placeholder="Fatou Ndiaye"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="custom-email"
+                          className="block text-sm font-medium text-[#35232A] mb-1.5"
+                        >
+                          Votre e-mail *
+                        </label>
+                        <input
+                          id="custom-email"
+                          type="email"
+                          required
+                          value={customForm.email}
+                          onChange={(e) =>
+                            setCustomForm((f) => ({
+                              ...f,
+                              email: e.target.value,
+                            }))
+                          }
+                          placeholder="fatou@exemple.com"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="custom-details"
+                        className="block text-sm font-medium text-[#35232A] mb-1.5"
+                      >
+                        Dimensions et détails souhaités *
+                      </label>
+                      <textarea
+                        id="custom-details"
+                        rows={3}
+                        required
+                        value={customForm.details}
+                        onChange={(e) =>
+                          setCustomForm((f) => ({
+                            ...f,
+                            details: e.target.value,
+                          }))
+                        }
+                        placeholder="Indiquez la taille, l’usage prévu ou une occasion particulière (anniversaire, cadeau, événement)…"
+                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60] resize-none"
+                      />
+                    </div>
+
+                    {customError && (
+                      <p
+                        role="alert"
+                        className="text-sm text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm px-3.5 py-2.5"
+                      >
+                        {customError}
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
+                      <span className="text-xs text-[#705660]">
+                        Réponse sans engagement sous 48 h ouvrées.
+                      </span>
+                      <button
+                        type="submit"
+                        className="px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile whitespace-nowrap cursor-pointer"
+                      >
+                        Envoyer la demande
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-[#E8D5DB] bg-[#F6ECEF]/55">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-12 flex flex-col md:flex-row md:items-center justify-between gap-8">
+          <div className="space-y-1.5">
+            <a
+              href="#accueil"
+              className="font-display text-lg font-medium tracking-[0.06em] text-[#35232A]"
+            >
+              Theaelisahouse
+            </a>
+            <p className="text-xs text-[#705660]">
+              Atelier de crochet artisanal · Livraison locale &amp; internationale · © 2026 Theaelisahouse
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-6 text-sm text-[#705660]">
+            <a href="#boutique" className="hover:text-[#35232A] transition-tactile">
+              Boutique
+            </a>
+            <a
+              href="#savoir-faire"
+              className="hover:text-[#35232A] transition-tactile"
+            >
+              Savoir-faire
+            </a>
+            <a
+              href="#sur-mesure"
+              className="hover:text-[#35232A] transition-tactile"
+            >
+              Sur mesure
+            </a>
+            <button
+              type="button"
+              onClick={() => openOrdersDrawer('orders')}
+              className="hover:text-[#35232A] transition-tactile cursor-pointer"
+            >
+              Commandes
+            </button>
+            <button
+              type="button"
+              onClick={() => openOrdersDrawer('favorites')}
+              className="hover:text-[#35232A] transition-tactile cursor-pointer tabular-nums"
+            >
+              Favoris ({favorites.length})
+            </button>
+            <label className="sr-only" htmlFor="footer-currency">
+              Devise
+            </label>
+            <select
+              id="footer-currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className="px-2.5 py-1.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-xs font-medium text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.shortLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </footer>
+
+      {/* Product Detail Modal */}
+      <ProductModal
+        product={selectedProduct}
+        currency={currency}
+        isFavorite={
+          selectedProduct ? favorites.includes(selectedProduct.id) : false
+        }
+        onClose={() => setSelectedProduct(null)}
+        onToggleFavorite={handleToggleFavorite}
+        onAddToCart={handleAddToCart}
+      />
+
+      {/* Cart & Checkout Drawer */}
+      <CartDrawer
+        isOpen={isCartOpen}
+        currency={currency}
+        items={cart}
+        products={products}
+        onCurrencyChange={setCurrency}
+        onClose={() => setIsCartOpen(false)}
+        onUpdateQuantity={handleUpdateQuantity}
+        onRemoveItem={handleRemoveItem}
+        onPlaceOrder={handlePlaceOrder}
+        onViewOrders={() => openOrdersDrawer('orders')}
+      />
+
+      {/* Orders, Favorites & Custom Requests Drawer */}
+      <OrdersDrawer
+        isOpen={isOrdersOpen}
+        currency={currency}
+        initialTab={ordersInitialTab}
+        orders={orders}
+        favoriteIds={favorites}
+        customRequests={customRequests}
+        products={products}
+        onClose={() => setIsOrdersOpen(false)}
+        onToggleFavorite={handleToggleFavorite}
+        onSelectProduct={(product) => setSelectedProduct(product)}
+        onQuickAdd={(productId, swatchId) =>
+          handleAddToCart(productId, swatchId, 1)
+        }
+      />
+
+      {/* Private Owner Access Gate (no public links) */}
+      <AtelierAccessModal
+        isOpen={isAtelierAccessOpen}
+        currentUser={currentUser}
+        onClose={() => {
+          setIsAtelierAccessOpen(false);
+          clearAtelierUrlHint();
+        }}
+        onUnlocked={() => {
+          setIsAtelierAccessOpen(false);
+          setIsAtelierOpen(true);
+        }}
+      />
+
+      {/* Atelier Owner Real-Time Drawer */}
+      <AtelierDrawer
+        isOpen={isAtelierOpen && ownerAuthorized}
+        products={products}
+        isCatalogSeeded={isCatalogSeeded}
+        adminOrders={adminOrders}
+        adminCustomRequests={adminCustomRequests}
+        currency={currency}
+        ownerEmail={currentUser?.email ?? null}
+        onClose={() => {
+          setIsAtelierOpen(false);
+          clearAtelierUrlHint();
+        }}
+        onLock={() => {
+          void signOutOwner();
+          setIsAtelierOpen(false);
+          clearAtelierUrlHint();
+          setToast({
+            message: 'Déconnecté de l’Espace Atelier.',
+          });
+        }}
+        onSaveProduct={handleSaveProduct}
+        onDeleteProduct={handleDeleteProduct}
+        onSeedDefaults={handleSeedDefaults}
+        onUpdateOrderStatus={handleUpdateOrderStatus}
+        onUpdateCustomStatus={handleUpdateCustomStatus}
+      />
+
+      {/* Subtle Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-4 px-4 py-3 bg-[#35232A] text-[#FDF8F9] rounded-sm shadow-lg text-sm max-w-[340px]"
+        >
+          <span className="truncate">{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button
+              type="button"
+              onClick={toast.onAction}
+              className="text-xs font-medium underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer hover:text-[#FBE9EF]"
+            >
+              {toast.actionLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

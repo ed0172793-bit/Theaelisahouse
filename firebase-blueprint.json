@@ -1,0 +1,300 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A handmade crochet creation published in the Theaelisahouse online catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique product identifier matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the crochet creation.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Sacs & Cabas", "Vêtements", "Décoration", "Accessoires"],
+          "description": "Product category."
+        },
+        "priceXof": {
+          "type": "number",
+          "description": "Primary unit price in FCFA (XOF)."
+        },
+        "availabilityLabel": {
+          "type": "string",
+          "description": "Short stock or edition label.",
+          "maxLength": 40
+        },
+        "craftHours": {
+          "type": "number",
+          "description": "Estimated hand-crafting hours."
+        },
+        "shortDescription": {
+          "type": "string",
+          "description": "Summary shown on storefront cards.",
+          "maxLength": 240
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description shown on product detail modal.",
+          "maxLength": 2000
+        },
+        "composition": {
+          "type": "string",
+          "description": "Yarn fiber composition.",
+          "maxLength": 200
+        },
+        "dimensions": {
+          "type": "string",
+          "description": "Dimensions or sizing guidance.",
+          "maxLength": 200
+        },
+        "care": {
+          "type": "string",
+          "description": "Care instructions.",
+          "maxLength": 300
+        },
+        "stitchName": {
+          "type": "string",
+          "description": "Crochet stitch pattern name.",
+          "maxLength": 120
+        },
+        "image": {
+          "type": "string",
+          "description": "Relative asset path, https URL, or compressed JPEG data URL (max 400KB).",
+          "maxLength": 400000
+        },
+        "imageAlt": {
+          "type": "string",
+          "description": "Accessible alt text for product photo.",
+          "maxLength": 300
+        },
+        "swatches": {
+          "type": "array",
+          "description": "Bounded list (1-10) of available yarn colorways."
+        },
+        "featuredRank": {
+          "type": "number",
+          "description": "Manual sort order in catalog."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owner/admin who created the product.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "priceXof",
+        "availabilityLabel",
+        "craftHours",
+        "shortDescription",
+        "description",
+        "composition",
+        "dimensions",
+        "care",
+        "stitchName",
+        "image",
+        "imageAlt",
+        "swatches",
+        "featuredRank",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order containing PII; readable and manageable strictly by the owner/admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Order reference ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Confirmée · En préparation",
+            "En cours de livraison",
+            "Livrée",
+            "Annulée"
+          ],
+          "description": "Order fulfillment state."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "transfer"],
+          "description": "Selected payment method."
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "CAD"],
+          "description": "Currency displayed when the customer placed the order."
+        },
+        "subtotalXof": {
+          "type": "number",
+          "description": "Subtotal in FCFA."
+        },
+        "shippingFeeXof": {
+          "type": "number",
+          "description": "Shipping fee in FCFA."
+        },
+        "totalXof": {
+          "type": "number",
+          "description": "Total order amount in FCFA."
+        },
+        "shipping": {
+          "type": "object",
+          "description": "Customer delivery information (PII)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1-20) of ordered items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "paymentMethod",
+        "currencyCode",
+        "subtotalXof",
+        "shippingFeeXof",
+        "totalXof",
+        "shipping",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomRequest": {
+      "title": "CustomRequest",
+      "description": "Bespoke crochet commission request containing PII; readable and manageable strictly by the owner/admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Request reference ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Reçue · Réponse sous 48 h",
+            "Devis envoyé",
+            "Validée",
+            "Clôturée"
+          ],
+          "description": "Request workflow state."
+        },
+        "creationType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "preferredColor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "budgetRange": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "creationType",
+        "preferredColor",
+        "budgetRange",
+        "fullName",
+        "email",
+        "details",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin marker document; never writable from client SDKs.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public real-time crochet catalog managed exclusively by the verified owner/admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Incoming customer orders (write-only for public customers, read/manage exclusively for owner/admin)."
+    },
+    "/customRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CustomRequest" },
+      "description": "Incoming custom crochet commission requests (write-only for public customers, read/manage exclusively for owner/admin)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist documents."
+    }
+  }
+}

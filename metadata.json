@@ -1,0 +1,6 @@
+{
+  "name": "Theaelisahouse",
+  "description": "Boutique en ligne de créations au crochet faites à la main en petites séries — sacs, vêtements, accessoires et pièces sur mesure.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

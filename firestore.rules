@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ed0172793@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+        'id',
+        'name',
+        'category',
+        'priceXof',
+        'availabilityLabel',
+        'craftHours',
+        'shortDescription',
+        'description',
+        'composition',
+        'dimensions',
+        'care',
+        'stitchName',
+        'image',
+        'imageAlt',
+        'swatches',
+        'featuredRank',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'name',
+        'category',
+        'priceXof',
+        'availabilityLabel',
+        'craftHours',
+        'shortDescription',
+        'description',
+        'composition',
+        'dimensions',
+        'care',
+        'stitchName',
+        'image',
+        'imageAlt',
+        'swatches',
+        'featuredRank',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidString(data.name, 1, 120) &&
+      data.category in ['Sacs & Cabas', 'Vêtements', 'Décoration', 'Accessoires'] &&
+      (data.priceXof is int || data.priceXof is float) &&
+      data.priceXof > 0 &&
+      data.priceXof <= 50000000 &&
+      isValidString(data.availabilityLabel, 1, 40) &&
+      (data.craftHours is int || data.craftHours is float) &&
+      data.craftHours >= 1 &&
+      data.craftHours <= 500 &&
+      isValidString(data.shortDescription, 1, 240) &&
+      isValidString(data.description, 1, 2000) &&
+      isValidString(data.composition, 0, 200) &&
+      isValidString(data.dimensions, 0, 200) &&
+      isValidString(data.care, 0, 300) &&
+      isValidString(data.stitchName, 0, 120) &&
+      isValidString(data.image, 0, 400000) &&
+      isValidString(data.imageAlt, 0, 300) &&
+      data.swatches is list &&
+      data.swatches.size() >= 1 &&
+      data.swatches.size() <= 10 &&
+      data.swatches[0] is map &&
+      (data.featuredRank is int || data.featuredRank is float) &&
+      data.featuredRank >= 0 &&
+      data.featuredRank <= 10000 &&
+      isValidString(data.ownerId, 1, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidShipping(ship) {
+      return ship is map &&
+      ship.keys().hasAll(['fullName', 'email', 'phone', 'address', 'postalCode', 'city', 'notes']) &&
+      ship.keys().hasOnly(['fullName', 'email', 'phone', 'address', 'postalCode', 'city', 'notes']) &&
+      isValidString(ship.fullName, 1, 120) &&
+      isValidString(ship.email, 3, 180) &&
+      isValidString(ship.phone, 4, 40) &&
+      isValidString(ship.address, 2, 300) &&
+      isValidString(ship.postalCode, 0, 24) &&
+      isValidString(ship.city, 1, 100) &&
+      isValidString(ship.notes, 0, 500);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'id',
+        'status',
+        'paymentMethod',
+        'currencyCode',
+        'subtotalXof',
+        'shippingFeeXof',
+        'totalXof',
+        'shipping',
+        'items',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'status',
+        'paymentMethod',
+        'currencyCode',
+        'subtotalXof',
+        'shippingFeeXof',
+        'totalXof',
+        'shipping',
+        'items',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.status in [
+        'Confirmée · En préparation',
+        'En cours de livraison',
+        'Livrée',
+        'Annulée'
+      ] &&
+      data.paymentMethod in ['cod', 'transfer'] &&
+      data.currencyCode in ['XOF', 'EUR', 'USD', 'CAD'] &&
+      (data.subtotalXof is int || data.subtotalXof is float) &&
+      data.subtotalXof > 0 &&
+      data.subtotalXof <= 50000000 &&
+      (data.shippingFeeXof is int || data.shippingFeeXof is float) &&
+      data.shippingFeeXof >= 0 &&
+      data.shippingFeeXof <= 500000 &&
+      (data.totalXof is int || data.totalXof is float) &&
+      data.totalXof == data.subtotalXof + data.shippingFeeXof &&
+      isValidShipping(data.shipping) &&
+      data.items is list &&
+      data.items.size() >= 1 &&
+      data.items.size() <= 20 &&
+      data.items[0] is map &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCustomRequest(data) {
+      return data.keys().hasAll([
+        'id',
+        'status',
+        'creationType',
+        'preferredColor',
+        'budgetRange',
+        'fullName',
+        'email',
+        'details',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'status',
+        'creationType',
+        'preferredColor',
+        'budgetRange',
+        'fullName',
+        'email',
+        'details',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.status in [
+        'Reçue · Réponse sous 48 h',
+        'Devis envoyé',
+        'Validée',
+        'Clôturée'
+      ] &&
+      isValidString(data.creationType, 1, 80) &&
+      isValidString(data.preferredColor, 0, 120) &&
+      isValidString(data.budgetRange, 1, 80) &&
+      isValidString(data.fullName, 1, 120) &&
+      isValidString(data.email, 3, 180) &&
+      isValidString(data.details, 1, 1500) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Trusted admin records (never writable from clients)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public catalog: anyone can read; only verified owner/admin can mutate
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'priceXof',
+          'availabilityLabel',
+          'craftHours',
+          'shortDescription',
+          'description',
+          'composition',
+          'dimensions',
+          'care',
+          'stitchName',
+          'image',
+          'imageAlt',
+          'swatches',
+          'featuredRank',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Orders: PII isolated — public/customers can only create strictly valid orders; admin manages all
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == orderId &&
+        incoming().status == 'Confirmée · En préparation' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Custom Requests: PII isolated — public/customers can only create strictly valid requests; admin manages all
+    match /customRequests/{requestId} {
+      allow get: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId) &&
+        isValidCustomRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().status == 'Reçue · Réponse sous 48 h' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidCustomRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+  }
+}
