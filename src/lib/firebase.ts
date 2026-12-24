@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   User,
@@ -141,6 +142,14 @@ export function clearAdminAccessCache(uid?: string): void {
 export async function signInOwnerWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
+}
+
+export async function signInOwnerWithPassword(
+  email: string,
+  password: string
+): Promise<User> {
+  const credential = await signInWithEmailAndPassword(auth, email, password);
+  return credential.user;
 }
 
 export async function signOutOwner(): Promise<void> {

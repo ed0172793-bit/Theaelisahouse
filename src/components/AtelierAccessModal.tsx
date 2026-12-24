@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Lock, LogOut, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { Eye, EyeOff, Lock, LogOut, X } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
   checkAdminAccess,
-  signInOwnerWithGoogle,
+  signInOwnerWithPassword,
   signOutOwner,
 } from '../lib/firebase';
 
@@ -20,6 +20,9 @@ export function AtelierAccessModal({
   onClose,
   onUnlocked,
 }: AtelierAccessModalProps) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -48,26 +51,51 @@ export function AtelierAccessModal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setPassword('');
+      setError('');
+      setShowPassword(false);
+      setAccessDenied(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const handleGoogleSignIn = async () => {
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Veuillez saisir votre e-mail et votre mot de passe.');
+      return;
+    }
     setLoading(true);
     setError('');
     setAccessDenied(false);
     try {
-      const user = await signInOwnerWithGoogle();
+      const user = await signInOwnerWithPassword(email.trim(), password);
       if (await checkAdminAccess(user)) {
+        setPassword('');
         onUnlocked();
       } else {
         setAccessDenied(true);
-        setError(
-          'Ce compte Google n’est pas autorisé à gérer la boutique Theaelisahouse.'
-        );
+        setError('Ce compte n’est pas autorisé à accéder à cet espace.');
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setError('Connexion Google impossible pour le moment. Réessayez.');
+      const code =
+        typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found' ||
+        code === 'auth/invalid-email'
+      ) {
+        setError('Identifiants incorrects. Vérifiez votre e-mail et votre mot de passe.');
+      } else if (code === 'auth/too-many-requests') {
+        setError('Trop de tentatives. Réessayez dans quelques instants.');
+      } else if (code === 'auth/network-request-failed') {
+        setError('Connexion impossible pour le moment. Vérifiez votre connexion.');
+      } else {
+        setError('Connexion impossible pour le moment. Réessayez.');
       }
     } finally {
       setLoading(false);
@@ -80,6 +108,7 @@ export function AtelierAccessModal({
       await signOutOwner();
       setError('');
       setAccessDenied(false);
+      setPassword('');
     } finally {
       setLoading(false);
     }
@@ -94,7 +123,7 @@ export function AtelierAccessModal({
       onClick={onClose}
     >
       <div
-        className="animate-modal-in relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl shadow-[#35232A]/10"
+        className="animate-modal-in relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-3xl p-6 sm:p-8 shadow-xl shadow-[#35232A]/10"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -106,28 +135,23 @@ export function AtelierAccessModal({
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div className="space-y-2 pr-8">
+        <div className="space-y-2 pr-8 mb-6">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-[#9F3E60]">
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Accès propriétaire sécurisé</span>
+            <span>Accès sécurisé</span>
           </div>
-          <h2
-            id="atelier-access-title"
-            className="font-display text-2xl font-normal text-[#35232A]"
-          >
-            Ouvrir l’Espace Atelier
+          <h2 id="atelier-access-title" className="font-display text-2xl font-normal text-[#35232A]">
+            Administration
           </h2>
           <p className="text-sm text-[#705660] leading-relaxed">
-            Connectez-vous avec votre compte Google autorisé pour gérer le catalogue,
-            les prix et suivre les commandes reçues en temps réel sur tous vos appareils.
+            Connectez-vous pour gérer la boutique.
           </p>
         </div>
 
         {accessDenied && currentUser && (
-          <div className="p-3.5 bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm text-xs text-[#7A271A] space-y-2">
+          <div className="mb-4 p-3.5 bg-[#FDF3F1] border border-[#F0CFC9] rounded-2xl text-xs text-[#7A271A] space-y-2">
             <p>
-              Connecté en tant que <strong>{currentUser.email}</strong> — ce compte
-              n’a pas les droits d’administration.
+              Ce compte n’a pas les droits d’administration.
             </p>
             <button
               type="button"
@@ -136,28 +160,68 @@ export function AtelierAccessModal({
               className="inline-flex items-center gap-1.5 font-medium underline underline-offset-4 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Changer de compte</span>
+              <span>Se déconnecter</span>
             </button>
           </div>
         )}
 
-        {error && !accessDenied && (
-          <p
-            role="alert"
-            className="text-xs text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm px-3 py-2"
-          >
-            {error}
-          </p>
-        )}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="admin-email" className="block text-sm font-medium text-[#35232A] mb-1.5">
+              E-mail
+            </label>
+            <input
+              id="admin-email"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3.5 py-3 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+              placeholder="votre@email.com"
+              required
+            />
+          </div>
 
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={loading}
-          className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
-        >
-          {loading ? 'Connexion en cours…' : 'Continuer avec Google'}
-        </button>
+          <div>
+            <label htmlFor="admin-password" className="block text-sm font-medium text-[#35232A] mb-1.5">
+              Mot de passe
+            </label>
+            <div className="relative">
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3.5 py-3 pr-11 bg-[#FFFFFF] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                placeholder="••••••••"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-full text-[#705660] hover:text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer"
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {error && !accessDenied && (
+            <p role="alert" className="text-xs text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-xl px-3 py-2.5">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full px-5 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium btn-lisse hover:bg-[#82314D] transition-tactile cursor-pointer disabled:opacity-60"
+          >
+            {loading ? 'Connexion…' : 'Se connecter'}
+          </button>
+        </form>
       </div>
     </div>
   );
