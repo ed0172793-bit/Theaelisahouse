@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Check,
   Heart,
+  Palette,
   Search,
   ShoppingBag,
+  Sparkles,
 } from 'lucide-react';
 import {
   CartItem,
@@ -747,6 +749,34 @@ export default function App() {
                   </p>
                   <p className="text-[11px] text-[#705660] tabular-nums">
                     6 à 22 h par pièce · petites séries
+                  </p>
+                </div>
+              </div>
+
+              <div className="animate-float-slow hidden md:flex absolute top-5 right-4 lg:-right-2 items-center gap-3 px-4 py-3 bg-[#FDF8F9]/95 backdrop-blur-md border border-[#E8D5DB] rounded-2xl shadow-xl shadow-[#35232A]/10">
+                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-[#FBE9EF] text-[#9F3E60]">
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#35232A]">
+                    Fils doux &amp; naturels
+                  </p>
+                  <p className="text-[11px] text-[#705660]">
+                    Coton, raphia &amp; mérinos
+                  </p>
+                </div>
+              </div>
+
+              <div className="animate-float hidden lg:flex absolute -bottom-4 right-6 items-center gap-3 px-4 py-3 bg-[#FDF8F9]/95 backdrop-blur-md border border-[#E8D5DB] rounded-2xl shadow-xl shadow-[#35232A]/10 [animation-delay:1.5s]">
+                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-[#FBE9EF] text-[#9F3E60]">
+                  <Palette className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#35232A]">
+                    Sur mesure
+                  </p>
+                  <p className="text-[11px] text-[#705660]">
+                    Couleurs à votre image
                   </p>
                 </div>
               </div>
