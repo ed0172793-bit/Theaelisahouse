@@ -90,4 +90,6 @@ export interface CustomRequest {
   fullName: string;
   email: string;
   details: string;
+  /** Photo de référence (data URL compressée) ou URL ; optionnelle. */
+  image?: string;
 }

@@ -62,6 +62,7 @@ export function AdminCustom({
         `Teinte : ${req.preferredColor}`,
         `Budget : ${req.budgetRange}`,
         `Détails : ${req.details}`,
+        ...(req.image ? [`Photo de référence : ${req.image.startsWith('data:') ? '[image jointe dans l’administration]' : req.image}`] : []),
       ].join('\n')
     );
     onNotify({
@@ -179,6 +180,15 @@ export function AdminCustom({
                 <p className="p-3 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] leading-relaxed whitespace-pre-wrap">
                   {req.details}
                 </p>
+
+                {req.image && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-[#705660]">Photo de référence</p>
+                    <a href={req.image} target="_blank" rel="noopener noreferrer" className="block w-28 h-28 rounded-xl overflow-hidden border border-[#E8D5DB] bg-[#F6ECEF]">
+                      <img src={req.image} alt={`Référence pour ${req.id}`} className="w-full h-full object-cover" loading="lazy" />
+                    </a>
+                  </div>
+                )}
 
                 <div className="mt-auto pt-3 border-t border-[#E8D5DB] space-y-3">
                   <a

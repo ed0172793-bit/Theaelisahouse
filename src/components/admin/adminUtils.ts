@@ -209,6 +209,7 @@ export function exportCustomRequestsCsv(requests: CustomRequest[]): void {
     'Teinte',
     'Budget',
     'Détails',
+    'Photo de référence',
   ];
 
   const rows = requests.map((req) => [
@@ -221,6 +222,7 @@ export function exportCustomRequestsCsv(requests: CustomRequest[]): void {
     req.preferredColor,
     req.budgetRange,
     req.details,
+    req.image && !req.image.startsWith('data:') ? req.image : (req.image ? '[image jointe]' : ''),
   ]);
 
   const csv = '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n');

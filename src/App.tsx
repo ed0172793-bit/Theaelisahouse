@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   Heart,
+  ImagePlus,
   MessageCircle,
   Palette,
   Search,
@@ -71,6 +72,7 @@ import {
   stripOrderPiiForLocal,
 } from './lib/localStore';
 import { enqueuePendingSubmission, flushPendingSubmissions } from './lib/pendingSync';
+import { compressImageFileForFirestore } from './components/admin/adminUtils';
 import { openWhatsApp, WHATSAPP_NUMBER_DISPLAY } from './lib/whatsapp';
 
 // Le back-office est chargé à la demande : la boutique publique reste plus légère.
@@ -101,13 +103,34 @@ function clearAtelierUrlHint(): void {
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
+const CUSTOM_CREATION_TYPES = [
+  { value: 'Sac ou cabas', label: 'Sac ou cabas', note: 'Shopping, sortie, quotidien' },
+  { value: 'Cardigan ou vêtement', label: 'Vêtement', note: 'Cardigan, top, gilet' },
+  { value: 'Plaid ou décoration', label: 'Déco', note: 'Plaid, coussin, déco' },
+  { value: 'Accessoire ou cadeau', label: 'Accessoire', note: 'Pochette, bonnet, cadeau' },
+] as const;
+
+const COLOR_SUGGESTIONS = [
+  { name: 'Crème vanille', hex: '#EDE6DB' },
+  { name: 'Rose poudré', hex: '#DFBAC4' },
+  { name: 'Bois de rose', hex: '#9F3E60' },
+  { name: 'Lilas pâle', hex: '#CEC3D8' },
+  { name: 'Vert mousse', hex: '#5E7A6A' },
+  { name: 'Caramel doux', hex: '#D8C29D' },
+  { name: 'Blanc naturel', hex: '#F6F1EA' },
+  { name: 'Terracotta', hex: '#C97B63' },
+];
+
 const INITIAL_CUSTOM_FORM = {
   creationType: 'Sac ou cabas',
-  preferredColor: 'Rose poudré ou crème vanille',
+  preferredColor: '',
   budgetIndex: 1,
   fullName: '',
   email: '',
+  sizeDetails: '',
+  occasion: '',
   details: '',
+  image: '',
 };
 
 export default function App() {
@@ -157,6 +180,7 @@ export default function App() {
 
   const [customForm, setCustomForm] = useState(INITIAL_CUSTOM_FORM);
   const [customError, setCustomError] = useState('');
+  const [customImageLoading, setCustomImageLoading] = useState(false);
   const [lastCustomRef, setLastCustomRef] = useState<string | null>(null);
   const [lastCustomWhatsAppMessage, setLastCustomWhatsAppMessage] = useState<string>('');
 
@@ -615,6 +639,12 @@ export default function App() {
     setCustomError('');
     const ref = `DA-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
     const budgetLabel = budgetOptions[customForm.budgetIndex] || budgetOptions[0];
+    const composedDetails = [
+      customForm.sizeDetails.trim() ? `Taille / dimensions : ${customForm.sizeDetails.trim()}` : '',
+      customForm.occasion.trim() ? `Occasion / délai : ${customForm.occasion.trim()}` : '',
+      customForm.details.trim(),
+    ].filter(Boolean).join('\n');
+
     const newRequest: CustomRequest = {
       id: ref,
       createdAt: new Date().toISOString(),
@@ -624,7 +654,8 @@ export default function App() {
       budgetRange: budgetLabel,
       fullName: customForm.fullName,
       email: customForm.email,
-      details: customForm.details,
+      details: composedDetails,
+      image: customForm.image || '',
     };
 
     const whatsAppMessage = [
@@ -635,13 +666,16 @@ export default function App() {
       `Type de création : ${newRequest.creationType}`,
       `Couleurs souhaitées : ${newRequest.preferredColor || 'À préciser ensemble'}`,
       `Budget estimé : ${newRequest.budgetRange}`,
+      ...(customForm.sizeDetails.trim() ? [`Taille / dimensions : ${customForm.sizeDetails.trim()}`] : []),
+      ...(customForm.occasion.trim() ? [`Occasion / délai : ${customForm.occasion.trim()}`] : []),
       '',
       '*Mes coordonnées*',
       `Nom : ${newRequest.fullName}`,
       `E-mail : ${newRequest.email}`,
       '',
       '*Détails du projet*',
-      newRequest.details,
+      customForm.details.trim(),
+      ...(customForm.image ? ['', '📷 J’ai une photo de référence du modèle (je vous l’envoie juste après ce message).'] : []),
       '',
       'Merci beaucoup.',
     ].join('\n');
@@ -1303,164 +1337,187 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleCustomSubmit} className="space-y-5">
+                  <form onSubmit={handleCustomSubmit} className="space-y-6">
+                    <div>
+                      <p className="block text-sm font-medium text-[#35232A] mb-2.5">Que souhaitez-vous faire créer ?</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {CUSTOM_CREATION_TYPES.map((type) => {
+                          const active = customForm.creationType === type.value;
+                          return (
+                            <button
+                              key={type.value}
+                              type="button"
+                              onClick={() => setCustomForm((f) => ({ ...f, creationType: type.value }))}
+                              className={`p-3 rounded-2xl border text-left transition-tactile cursor-pointer ${active ? 'border-[#9F3E60] bg-[#FBE9EF] shadow-sm' : 'border-[#E8D5DB] bg-[#FDF8F9] hover:border-[#D7B9C4] hover:bg-[#FFFFFF]'}`}
+                            >
+                              <span className={`block text-sm font-medium ${active ? 'text-[#9F3E60]' : 'text-[#35232A]'}`}>{type.label}</span>
+                              <span className="block text-[11px] text-[#705660] mt-1 leading-snug">{type.note}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label
-                          htmlFor="custom-type"
-                          className="block text-sm font-medium text-[#35232A] mb-1.5"
-                        >
-                          Type de création
-                        </label>
-                        <select
-                          id="custom-type"
-                          value={customForm.creationType}
-                          onChange={(e) =>
-                            setCustomForm((f) => ({
-                              ...f,
-                              creationType: e.target.value,
-                            }))
-                          }
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer"
-                        >
-                          <option value="Sac ou cabas">Sac ou cabas</option>
-                          <option value="Cardigan ou vêtement">
-                            Cardigan ou vêtement
-                          </option>
-                          <option value="Plaid ou décoration">
-                            Plaid ou décoration
-                          </option>
-                          <option value="Accessoire ou cadeau">
-                            Accessoire ou cadeau
-                          </option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="custom-budget"
-                          className="block text-sm font-medium text-[#35232A] mb-1.5"
-                        >
-                          Budget indicatif
-                        </label>
+                        <label htmlFor="custom-budget" className="block text-sm font-medium text-[#35232A] mb-1.5">Budget estimé</label>
                         <select
                           id="custom-budget"
                           value={customForm.budgetIndex}
-                          onChange={(e) =>
-                            setCustomForm((f) => ({
-                              ...f,
-                              budgetIndex: Number(e.target.value),
-                            }))
-                          }
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer tabular-nums"
+                          onChange={(e) => setCustomForm((f) => ({ ...f, budgetIndex: Number(e.target.value) }))}
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] focus:border-[#9F3E60] cursor-pointer tabular-nums"
                         >
                           {budgetOptions.map((label, idx) => (
-                            <option key={idx} value={idx}>
-                              {label}
-                            </option>
+                            <option key={`${idx}-${label}`} value={idx}>{label}</option>
                           ))}
                         </select>
+                      </div>
+                      <div>
+                        <label htmlFor="custom-occasion" className="block text-sm font-medium text-[#35232A] mb-1.5">Occasion / délai souhaité <span className="text-[#705660] font-normal">(optionnel)</span></label>
+                        <input
+                          id="custom-occasion"
+                          type="text"
+                          value={customForm.occasion}
+                          onChange={(e) => setCustomForm((f) => ({ ...f, occasion: e.target.value }))}
+                          placeholder="Ex. : anniversaire, cadeau, pour fin mai…"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                        />
                       </div>
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="custom-color"
-                        className="block text-sm font-medium text-[#35232A] mb-1.5"
-                      >
-                        Palette de couleurs souhaitée
-                      </label>
+                      <label htmlFor="custom-color" className="block text-sm font-medium text-[#35232A] mb-1.5">Couleurs souhaitées</label>
+                      <div className="flex flex-wrap gap-2 mb-2.5">
+                        {COLOR_SUGGESTIONS.map((color) => {
+                          const active = customForm.preferredColor.toLowerCase().includes(color.name.toLowerCase());
+                          return (
+                            <button
+                              key={color.name}
+                              type="button"
+                              onClick={() => setCustomForm((f) => {
+                                const parts = f.preferredColor.split(',').map((p) => p.trim()).filter(Boolean);
+                                const exists = parts.some((p) => p.toLowerCase() === color.name.toLowerCase());
+                                const next = exists ? parts.filter((p) => p.toLowerCase() !== color.name.toLowerCase()) : [...parts, color.name];
+                                return { ...f, preferredColor: next.join(', ') };
+                              })}
+                              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs transition-tactile cursor-pointer ${active ? 'border-[#9F3E60] bg-[#FBE9EF] text-[#35232A]' : 'border-[#E8D5DB] bg-[#FFFFFF] text-[#705660] hover:border-[#D7B9C4]'}`}
+                              aria-pressed={active}
+                            >
+                              <span className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ backgroundColor: color.hex }} aria-hidden="true" />
+                              <span>{color.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                       <input
                         id="custom-color"
                         type="text"
                         value={customForm.preferredColor}
-                        onChange={(e) =>
-                          setCustomForm((f) => ({
-                            ...f,
-                            preferredColor: e.target.value,
-                          }))
-                        }
-                        placeholder="Ex. : rose poudré, lilas doux, crème nacrée…"
-                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                        onChange={(e) => setCustomForm((f) => ({ ...f, preferredColor: e.target.value }))}
+                        placeholder="Ex. : rose poudré, crème vanille…"
+                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label
-                          htmlFor="custom-name"
-                          className="block text-sm font-medium text-[#35232A] mb-1.5"
-                        >
-                          Votre nom *
-                        </label>
+                        <label htmlFor="custom-size" className="block text-sm font-medium text-[#35232A] mb-1.5">Taille / dimensions <span className="text-[#705660] font-normal">(optionnel)</span></label>
+                        <input
+                          id="custom-size"
+                          type="text"
+                          value={customForm.sizeDetails}
+                          onChange={(e) => setCustomForm((f) => ({ ...f, sizeDetails: e.target.value }))}
+                          placeholder="Ex. : taille M, 30 x 20 cm…"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-[#35232A] mb-1.5">Photo du modèle <span className="text-[#705660] font-normal">(optionnel)</span></label>
+                        <div className="flex items-center gap-3">
+                          <label className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] hover:bg-[#F6ECEF] transition-tactile cursor-pointer">
+                            <ImagePlus className="w-4 h-4 text-[#9F3E60]" aria-hidden="true" />
+                            <span>{customImageLoading ? 'Chargement…' : (customForm.image ? 'Changer la photo' : 'Ajouter une photo')}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = '';
+                                if (!file) return;
+                                setCustomImageLoading(true);
+                                try {
+                                  const dataUrl = await compressImageFileForFirestore(file);
+                                  setCustomForm((f) => ({ ...f, image: dataUrl }));
+                                  setCustomError('');
+                                } catch (err) {
+                                  setCustomError(err instanceof Error ? err.message : 'Impossible de charger la photo.');
+                                } finally {
+                                  setCustomImageLoading(false);
+                                }
+                              }}
+                            />
+                          </label>
+                          {customForm.image && (
+                            <div className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#E8D5DB] bg-[#F6ECEF] shrink-0">
+                              <img src={customForm.image} alt="Aperçu du modèle" className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => setCustomForm((f) => ({ ...f, image: '' }))}
+                                aria-label="Retirer la photo"
+                                className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#35232A] text-white text-[10px] flex items-center justify-center cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#705660] mt-1.5">Une photo aide l’atelier à comprendre le modèle souhaité.</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="custom-name" className="block text-sm font-medium text-[#35232A] mb-1.5">Votre nom *</label>
                         <input
                           id="custom-name"
                           type="text"
                           required
                           value={customForm.fullName}
-                          onChange={(e) =>
-                            setCustomForm((f) => ({
-                              ...f,
-                              fullName: e.target.value,
-                            }))
-                          }
-                          placeholder="Fatou Ndiaye"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                          onChange={(e) => setCustomForm((f) => ({ ...f, fullName: e.target.value }))}
+                          placeholder="Votre prénom et nom"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
                         />
                       </div>
-
                       <div>
-                        <label
-                          htmlFor="custom-email"
-                          className="block text-sm font-medium text-[#35232A] mb-1.5"
-                        >
-                          Votre e-mail *
-                        </label>
+                        <label htmlFor="custom-email" className="block text-sm font-medium text-[#35232A] mb-1.5">Votre e-mail *</label>
                         <input
                           id="custom-email"
                           type="email"
                           required
                           value={customForm.email}
-                          onChange={(e) =>
-                            setCustomForm((f) => ({
-                              ...f,
-                              email: e.target.value,
-                            }))
-                          }
-                          placeholder="fatou@exemple.com"
-                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
+                          onChange={(e) => setCustomForm((f) => ({ ...f, email: e.target.value }))}
+                          placeholder="vous@exemple.com"
+                          className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60]"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="custom-details"
-                        className="block text-sm font-medium text-[#35232A] mb-1.5"
-                      >
-                        Dimensions et détails souhaités *
-                      </label>
+                      <label htmlFor="custom-details" className="block text-sm font-medium text-[#35232A] mb-1.5">Détails de votre projet *</label>
                       <textarea
                         id="custom-details"
-                        rows={3}
                         required
+                        rows={4}
                         value={customForm.details}
-                        onChange={(e) =>
-                          setCustomForm((f) => ({
-                            ...f,
-                            details: e.target.value,
-                          }))
-                        }
-                        placeholder="Indiquez la taille, l’usage prévu ou une occasion particulière (anniversaire, cadeau, événement)…"
-                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60] resize-none"
+                        onChange={(e) => setCustomForm((f) => ({ ...f, details: e.target.value }))}
+                        placeholder="Décrivez le modèle, l’usage, la taille, les détails importants…"
+                        className="w-full px-3.5 py-2.5 bg-[#FDF8F9] border border-[#E8D5DB] rounded-xl text-sm text-[#35232A] placeholder:text-[#705660]/60 focus:border-[#9F3E60] resize-none"
                       />
                     </div>
 
                     {customError && (
-                      <p
-                        role="alert"
-                        className="text-sm text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm px-3.5 py-2.5"
-                      >
+                      <p role="alert" className="text-sm text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-xl px-3.5 py-2.5">
                         {customError}
                       </p>
                     )}

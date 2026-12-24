@@ -285,6 +285,7 @@ service cloud.firestore {
         'fullName',
         'email',
         'details',
+        'image',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -301,6 +302,7 @@ service cloud.firestore {
       isValidString(data.fullName, 1, 120) &&
       isValidEmail(data.email) &&
       isValidString(data.details, 1, 1500) &&
+      (!data.keys().hasAll(['image']) || isValidString(data.image, 0, 400000)) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }

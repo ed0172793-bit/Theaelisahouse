@@ -448,6 +448,10 @@ export async function createCustomRequestInFirestore(
   const safeId = sanitizeId(request.id, 'DA');
   const path = `customRequests/${safeId}`;
   try {
+    const image =
+      typeof request.image === 'string' && request.image.length <= 400000
+        ? request.image
+        : '';
     await setDoc(doc(db, 'customRequests', safeId), {
       id: safeId,
       status: 'Reçue · Réponse sous 48 h',
@@ -457,6 +461,7 @@ export async function createCustomRequestInFirestore(
       fullName: clampString(request.fullName, 120),
       email: clampString(request.email, 180),
       details: clampString(request.details, 1500),
+      image,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -496,6 +501,7 @@ export function subscribeAdminCustomRequests(
           fullName: typeof data.fullName === 'string' ? data.fullName : '',
           email: typeof data.email === 'string' ? data.email : '',
           details: typeof data.details === 'string' ? data.details : '',
+          image: typeof data.image === 'string' ? data.image : '',
         };
       });
       onData(list);

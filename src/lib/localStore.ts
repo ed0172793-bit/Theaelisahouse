@@ -142,6 +142,7 @@ export function parseCustomRequests(raw: unknown): CustomRequest[] {
       fullName: str(req.fullName, 120),
       email: str(req.email, 180),
       details: str(req.details, 1500),
+      image: str(req.image, 400000),
     }))
     .filter((req) => req.id);
 }
@@ -174,6 +175,7 @@ export function stripOrderPiiForLocal(order: OrderRecord): OrderRecord {
 }
 
 export function stripCustomPiiForLocal(request: CustomRequest): CustomRequest {
+  // On garde la photo de référence localement (utile au client) mais pas les PII.
   return { ...request, fullName: '', email: '' };
 }
 
