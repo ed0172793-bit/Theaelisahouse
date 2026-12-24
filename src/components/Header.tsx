@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, ShoppingBag, X } from 'lucide-react';
 
 interface HeaderProps {
@@ -9,14 +9,32 @@ interface HeaderProps {
 
 export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleNavClick = () => {
     setMobileMenuOpen(false);
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FDF8F9]/95 backdrop-blur-sm border-b border-[#E8D5DB]">
-      <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
+    <header
+      className={`sticky top-0 z-40 border-b transition-all duration-300 ${
+        scrolled
+          ? 'bg-[#FDF8F9]/90 backdrop-blur-xl border-[#E8D5DB] shadow-[0_6px_24px_rgba(53,35,42,0.06)]'
+          : 'bg-[#FDF8F9]/75 backdrop-blur-sm border-[#E8D5DB]/70'
+      }`}
+    >
+      <div
+        className={`max-w-[1200px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-8 transition-all duration-300 ${
+          scrolled ? 'h-14' : 'h-16'
+        }`}
+      >
         {/* Zone 1: Single text element wordmark */}
         <a
           href="#accueil"
@@ -73,6 +91,7 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav"
             className="md:hidden inline-flex items-center justify-center w-11 h-11 text-[#35232A] hover:bg-[#F6ECEF] rounded-sm transition-tactile cursor-pointer"
           >
             {mobileMenuOpen ? (
@@ -86,8 +105,9 @@ export function Header({ cartCount, onOpenCart, onOpenOrders }: HeaderProps) {
 
       {mobileMenuOpen && (
         <nav
+          id="mobile-nav"
           aria-label="Navigation mobile"
-          className="md:hidden border-t border-[#E8D5DB] bg-[#FDF8F9] px-5 py-4 flex flex-col gap-1"
+          className="md:hidden animate-fade-up border-t border-[#E8D5DB] bg-[#FDF8F9] px-5 py-4 flex flex-col gap-1"
         >
           <a
             href="#boutique"

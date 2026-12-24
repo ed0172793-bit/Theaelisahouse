@@ -72,7 +72,7 @@ export function ProductModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[980px] max-h-[92vh] overflow-y-auto bg-[#FDF8F9] rounded-t-md sm:rounded-sm border border-[#E8D5DB] grid grid-cols-1 md:grid-cols-12"
+        className="animate-modal-in relative w-full max-w-[980px] max-h-[92vh] overflow-y-auto bg-[#FDF8F9] rounded-t-md sm:rounded-sm border border-[#E8D5DB] shadow-2xl shadow-[#35232A]/15 grid grid-cols-1 md:grid-cols-12"
         onClick={(e) => e.stopPropagation()}
       >
         <button

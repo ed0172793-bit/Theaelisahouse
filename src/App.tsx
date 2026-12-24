@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -34,16 +34,17 @@ import { Header } from './components/Header';
 import { ProductModal } from './components/ProductModal';
 import { CartDrawer } from './components/CartDrawer';
 import { OrdersDrawer } from './components/OrdersDrawer';
-import { AtelierDrawer } from './components/AtelierDrawer';
 import { AtelierAccessModal } from './components/AtelierAccessModal';
 import { ResilientImage } from './components/ResilientImage';
 import { StitchMotif } from './components/StitchMotif';
+import { CategoryMarquee } from './components/effects/CategoryMarquee';
+import { HeroBackdrop } from './components/effects/HeroBackdrop';
+import { Reveal } from './components/effects/Reveal';
 import {
   auth,
-  createCustomRequestInFirestore,
-  createOrderInFirestore,
+  checkAdminAccess,
+  clearAdminAccessCache,
   deleteProductFromFirestore,
-  isOwnerUser,
   saveProductToFirestore,
   seedDefaultProducts,
   signOutOwner,
@@ -54,6 +55,26 @@ import {
   updateCustomRequestStatusInFirestore,
   updateOrderStatusInFirestore,
 } from './lib/firebase';
+import {
+  EMAIL_PATTERN,
+  isValidCatalogProduct,
+  readCart,
+  readCurrency,
+  readCustomRequests,
+  readFavorites,
+  readOrders,
+  saveJson,
+  stripCustomPiiForLocal,
+  stripOrderPiiForLocal,
+} from './lib/localStore';
+import { enqueuePendingSubmission, flushPendingSubmissions } from './lib/pendingSync';
+
+// Le back-office est chargé à la demande : la boutique publique reste plus légère.
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({
+    default: m.AdminDashboard,
+  }))
+);
 
 const STORAGE_KEYS = {
   cart: 'aelisa_house_cart_v1',
@@ -63,13 +84,14 @@ const STORAGE_KEYS = {
   currency: 'aelisa_house_currency_v1',
 };
 
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
+function clearAtelierUrlHint(): void {
+  const params = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.toLowerCase();
+  if (hash === '#atelier' || hash === '#admin' || params.has('atelier')) {
+    params.delete('atelier');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+    window.history.replaceState(null, '', nextUrl);
   }
 }
 
@@ -85,28 +107,26 @@ const INITIAL_CUSTOM_FORM = {
 };
 
 export default function App() {
-  const [currency, setCurrency] = useState<CurrencyCode>(() => {
-    const stored = readStorage<CurrencyCode>(STORAGE_KEYS.currency, 'XOF');
-    return CURRENCIES.some((c) => c.code === stored) ? stored : 'XOF';
-  });
+  const [currency, setCurrency] = useState<CurrencyCode>(() =>
+    readCurrency(STORAGE_KEYS.currency)
+  );
 
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
   const [isCatalogSeeded, setIsCatalogSeeded] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [adminAuthorized, setAdminAuthorized] = useState(false);
   const [adminOrders, setAdminOrders] = useState<OrderRecord[]>([]);
   const [adminCustomRequests, setAdminCustomRequests] = useState<CustomRequest[]>([]);
 
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    readStorage<CartItem[]>(STORAGE_KEYS.cart, [])
-  );
+  const [cart, setCart] = useState<CartItem[]>(() => readCart(STORAGE_KEYS.cart));
   const [favorites, setFavorites] = useState<string[]>(() =>
-    readStorage<string[]>(STORAGE_KEYS.favorites, [])
+    readFavorites(STORAGE_KEYS.favorites)
   );
   const [orders, setOrders] = useState<OrderRecord[]>(() =>
-    readStorage<OrderRecord[]>(STORAGE_KEYS.orders, [])
+    readOrders(STORAGE_KEYS.orders)
   );
   const [customRequests, setCustomRequests] = useState<CustomRequest[]>(() =>
-    readStorage<CustomRequest[]>(STORAGE_KEYS.custom, [])
+    readCustomRequests(STORAGE_KEYS.custom)
   );
 
   const [selectedCategory, setSelectedCategory] = useState<
@@ -145,13 +165,15 @@ export default function App() {
     void testConnection();
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      clearAdminAccessCache();
       setCurrentUser(user);
     });
 
     const unsubscribeProducts = subscribeProducts(
       (liveProducts) => {
-        if (liveProducts.length > 0) {
-          setProducts(liveProducts);
+        const safeProducts = liveProducts.filter(isValidCatalogProduct);
+        if (safeProducts.length > 0) {
+          setProducts(safeProducts);
           setIsCatalogSeeded(true);
         } else {
           setProducts(PRODUCTS);
@@ -171,8 +193,19 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to incoming orders & custom requests only when verified owner is signed in
-  const ownerAuthorized = isOwnerUser(currentUser);
+  // Mirrors firestore.rules isAdmin(): verified owner email OR /admins/{uid} record
+  useEffect(() => {
+    let cancelled = false;
+    void checkAdminAccess(currentUser).then((allowed) => {
+      if (!cancelled) setAdminAuthorized(allowed);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser]);
+
+  // Subscribe to incoming orders & custom requests only when an authorized admin is signed in
+  const ownerAuthorized = adminAuthorized;
   const currentUid = currentUser?.uid ?? null;
 
   useEffect(() => {
@@ -197,53 +230,44 @@ export default function App() {
     };
   }, [ownerAuthorized, currentUid]);
 
+  // Synchronise automatiquement les commandes/devis restés en attente hors ligne.
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.currency,
-        JSON.stringify(currency)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
+    let cancelled = false;
+    const syncNow = async () => {
+      const synced = await flushPendingSubmissions();
+      if (!cancelled && synced.length > 0) {
+        setToast({
+          message: `${synced.length} envoi${synced.length > 1 ? 's' : ''} en attente synchronisé${synced.length > 1 ? 's' : ''} avec l’atelier.`,
+        });
+      }
+    };
+    void syncNow();
+    window.addEventListener('online', syncNow);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', syncNow);
+    };
+  }, []);
+
+  useEffect(() => {
+    saveJson(STORAGE_KEYS.currency, currency);
   }, [currency]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
-    } catch {
-      // Ignore storage quota errors
-    }
+    saveJson(STORAGE_KEYS.cart, cart);
   }, [cart]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.favorites,
-        JSON.stringify(favorites)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
+    saveJson(STORAGE_KEYS.favorites, favorites);
   }, [favorites]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
-    } catch {
-      // Ignore storage quota errors
-    }
+    // Les coordonnées complètes restent uniquement dans Firestore (admin).
+    saveJson(STORAGE_KEYS.orders, orders.map(stripOrderPiiForLocal));
   }, [orders]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.custom,
-        JSON.stringify(customRequests)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
+    saveJson(STORAGE_KEYS.custom, customRequests.map(stripCustomPiiForLocal));
   }, [customRequests]);
 
   useEffect(() => {
@@ -252,7 +276,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Private owner-only access via #atelier, ?atelier, or Ctrl+Shift+A / Cmd+Shift+A
+  // Private admin access via #atelier, #admin, ?atelier, or Ctrl+Shift+A / Cmd+Shift+A
   useEffect(() => {
     const requestPrivateAtelier = () => {
       if (ownerAuthorized) {
@@ -265,7 +289,7 @@ export default function App() {
     const checkUrlTrigger = () => {
       const hash = window.location.hash.toLowerCase();
       const params = new URLSearchParams(window.location.search);
-      if (hash === '#atelier' || params.has('atelier')) {
+      if (hash === '#atelier' || hash === '#admin' || params.has('atelier')) {
         requestPrivateAtelier();
       }
     };
@@ -291,15 +315,21 @@ export default function App() {
     };
   }, [ownerAuthorized]);
 
-  const clearAtelierUrlHint = () => {
-    const params = new URLSearchParams(window.location.search);
-    if (window.location.hash.toLowerCase() === '#atelier' || params.has('atelier')) {
-      params.delete('atelier');
-      const nextSearch = params.toString();
-      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
-      window.history.replaceState(null, '', nextUrl);
-    }
-  };
+  const closeProductModal = useCallback(() => setSelectedProduct(null), []);
+  const closeCartDrawer = useCallback(() => setIsCartOpen(false), []);
+  const closeOrdersDrawer = useCallback(() => setIsOrdersOpen(false), []);
+  const closeAtelierAccess = useCallback(() => {
+    setIsAtelierAccessOpen(false);
+    clearAtelierUrlHint();
+  }, []);
+  const unlockAtelier = useCallback(() => {
+    setIsAtelierAccessOpen(false);
+    setIsAtelierOpen(true);
+  }, []);
+  const closeAdmin = useCallback(() => {
+    setIsAtelierOpen(false);
+    clearAtelierUrlHint();
+  }, []);
 
   const cartCount = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
@@ -338,7 +368,7 @@ export default function App() {
     filteredProducts.length % 3 === 2;
 
   const handleSaveProduct = async (saved: Product, isNew: boolean) => {
-    if (!currentUser || !isOwnerUser(currentUser)) {
+    if (!currentUser || !adminAuthorized) {
       throw new Error('Non autorisé');
     }
     const savedDoc = await saveProductToFirestore(
@@ -370,7 +400,7 @@ export default function App() {
   };
 
   const handleSeedDefaults = async () => {
-    if (!currentUser || !isOwnerUser(currentUser)) return;
+    if (!currentUser || !adminAuthorized) return;
     await seedDefaultProducts(currentUser.uid, PRODUCTS);
     setToast({
       message: 'Les 5 modèles de départ sont maintenant synchronisés en temps réel.',
@@ -473,6 +503,19 @@ export default function App() {
     });
   };
 
+  const retryPendingSync = useCallback(async () => {
+    const synced = await flushPendingSubmissions();
+    setToast(
+      synced.length > 0
+        ? {
+            message: `${synced.length} envoi${synced.length > 1 ? 's' : ''} transmis${synced.length > 1 ? 's' : ''} à l’atelier.`,
+          }
+        : {
+            message: 'Transmission toujours impossible : vos envois restent en attente sur cet appareil.',
+          }
+    );
+  }, []);
+
   const handlePlaceOrder = (
     shipping: ShippingDetails,
     paymentMethod: PaymentMethod
@@ -491,7 +534,8 @@ export default function App() {
           swatchHex: swatch.hex,
           unitPriceXof: product.priceXof,
           quantity: item.quantity,
-          image: product.image,
+          // Les photos uploadées par l'admin sont des data URLs lourdes : ne pas les dupliquer dans la commande.
+          image: product.image.length <= 500 ? product.image : '',
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -524,9 +568,23 @@ export default function App() {
 
     setOrders((prev) => [newOrder, ...prev]);
     setCart([]);
-    void createOrderInFirestore(newOrder).catch(() => {
+    // Enfile avant l'envoi : une coupure réseau ne peut plus faire perdre la commande.
+    enqueuePendingSubmission({ kind: 'order', record: newOrder });
+    void flushPendingSubmissions().then((synced) => {
+      if (
+        synced.some(
+          (item) => item.kind === 'order' && item.record.id === newOrder.id
+        )
+      ) {
+        return;
+      }
       setToast({
-        message: 'Commande enregistrée localement (synchronisation en attente).',
+        message: `Commande ${newOrder.id} enregistrée sur cet appareil, en attente d’envoi à l’atelier.`,
+        actionLabel: 'Réessayer',
+        onAction: () => {
+          setToast(null);
+          void retryPendingSync();
+        },
       });
     });
     return newOrder;
@@ -544,7 +602,7 @@ export default function App() {
       );
       return;
     }
-    if (!customForm.email.includes('@')) {
+    if (!EMAIL_PATTERN.test(customForm.email.trim())) {
       setCustomError('Veuillez saisir une adresse e-mail valide.');
       return;
     }
@@ -566,9 +624,22 @@ export default function App() {
     setCustomRequests((prev) => [newRequest, ...prev]);
     setLastCustomRef(ref);
     setCustomForm(INITIAL_CUSTOM_FORM);
-    void createCustomRequestInFirestore(newRequest).catch(() => {
+    enqueuePendingSubmission({ kind: 'custom', record: newRequest });
+    void flushPendingSubmissions().then((synced) => {
+      if (
+        synced.some(
+          (item) => item.kind === 'custom' && item.record.id === ref
+        )
+      ) {
+        return;
+      }
       setToast({
-        message: 'Demande enregistrée localement (synchronisation en attente).',
+        message: `Demande ${ref} enregistrée sur cet appareil, en attente d’envoi à l’atelier.`,
+        actionLabel: 'Réessayer',
+        onAction: () => {
+          setToast(null);
+          void retryPendingSync();
+        },
       });
     });
   };
@@ -588,33 +659,59 @@ export default function App() {
 
       <main className="flex-1">
         {/* Section 1: Storefront Hero */}
-        <section className="max-w-[1200px] mx-auto px-5 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+        <section className="relative max-w-[1200px] mx-auto px-5 sm:px-8 pt-10 pb-14 lg:pt-14 lg:pb-20 overflow-hidden">
+          <HeroBackdrop />
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
             {/* Left Editorial Column */}
             <div className="lg:col-span-5 flex flex-col justify-center gap-6">
-              <p className="text-xs text-[#705660] tracking-wide">
+              <p className="animate-fade-up text-xs text-[#705660] tracking-wide">
                 Theaelisahouse · Créations crochetées à la main
               </p>
 
-              <h1 className="font-display text-[clamp(2.35rem,4vw,3.65rem)] leading-[1.08] font-normal tracking-tight text-[#35232A] balance-text">
+              <h1 className="animate-fade-up [animation-delay:100ms] font-display text-[clamp(2.35rem,4vw,3.65rem)] leading-[1.08] font-normal tracking-tight text-[#35232A] balance-text">
                 Pièces au crochet{' '}
-                <em className="italic text-[#9F3E60]">faites avec douceur</em>,
-                en petites séries.
+                <span className="relative inline-block whitespace-normal sm:whitespace-nowrap">
+                  <em className="italic text-[#9F3E60]">faites avec douceur</em>
+                  <svg
+                    className="pointer-events-none absolute -bottom-2 left-0 h-3 w-full animate-fade-up [animation-delay:500ms]"
+                    viewBox="0 0 300 12"
+                    preserveAspectRatio="none"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2,8 C 60,2 100,10 150,6 C 200,2 240,9 298,4"
+                      stroke="url(#atelierSquiggle)"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                    />
+                    <defs>
+                      <linearGradient id="atelierSquiggle" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#E7B7C6" />
+                        <stop offset="100%" stopColor="#9F3E60" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                </span>
+                , en petites séries.
               </h1>
 
-              <p className="text-[16px] leading-[1.65] text-[#705660] max-w-[46ch]">
+              <p className="animate-fade-up [animation-delay:200ms] text-[16px] leading-[1.65] text-[#705660] max-w-[46ch]">
                 Cabas délicats, mailles féminines et accessoires façonnés à la
                 main avec des fils doux et lumineux — affichés en FCFA avec
                 conversion instantanée vers d’autres devises.
               </p>
 
-              <div className="flex flex-wrap items-center gap-5 pt-2">
+              <div className="animate-fade-up [animation-delay:300ms] flex flex-wrap items-center gap-5 pt-2">
                 <a
                   href="#boutique"
-                  className="inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm hover:bg-[#82314D] transition-tactile whitespace-nowrap"
+                  className="group inline-flex items-center gap-2 px-6 py-3 min-h-[44px] bg-[#9F3E60] text-[#FDF8F9] text-sm font-medium rounded-sm shadow-[0_6px_18px_rgba(159,62,96,0.18)] hover:bg-[#82314D] hover:shadow-[0_10px_24px_rgba(159,62,96,0.24)] transition-tactile whitespace-nowrap"
                 >
                   <span>Découvrir la boutique</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <ArrowRight
+                    className="w-4 h-4 shrink-0 transition-transform duration-300 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </a>
 
                 <a
@@ -626,21 +723,38 @@ export default function App() {
               </div>
             </div>
 
-            {/* Right Hero Photography */}
-            <div className="lg:col-span-7 bg-[#F6ECEF] rounded-sm overflow-hidden">
-              <div className="w-full aspect-[4/3] lg:h-full">
-                <ResilientImage
-                  src={HERO_IMAGE.src}
-                  alt={HERO_IMAGE.alt}
-                  fallbackLabel="Atelier Theaelisahouse"
-                  className="w-full h-full object-cover"
-                />
+            {/* Right Hero Photography + floating craft card */}
+            <div className="animate-fade-up [animation-delay:250ms] relative lg:col-span-7">
+              <div className="bg-[#F6ECEF] rounded-sm overflow-hidden border border-[#E8D5DB] shadow-[0_18px_50px_rgba(53,35,42,0.08)] group">
+                <div className="w-full aspect-[4/3] lg:h-full overflow-hidden">
+                  <ResilientImage
+                    src={HERO_IMAGE.src}
+                    alt={HERO_IMAGE.alt}
+                    fallbackLabel="Atelier Theaelisahouse"
+                    fetchPriority="high"
+                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+                </div>
+              </div>
+
+              <div className="animate-float hidden sm:flex absolute -bottom-5 left-5 lg:left-6 items-center gap-3 px-4 py-3 bg-[#FDF8F9]/95 backdrop-blur-md border border-[#E8D5DB] rounded-sm shadow-xl shadow-[#35232A]/10">
+                <span className="flex items-center justify-center w-9 h-9 rounded-full bg-[#FBE9EF] text-[#9F3E60]">
+                  <Heart className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#35232A]">
+                    Crocheté à la main
+                  </p>
+                  <p className="text-[11px] text-[#705660] tabular-nums">
+                    6 à 22 h par pièce · petites séries
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
           {/* 4-column studio commitment row below hero split */}
-          <dl className="mt-12 pt-8 border-t border-[#E8D5DB] grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6">
+          <dl className="animate-fade-up [animation-delay:400ms] relative z-10 mt-12 pt-8 border-t border-[#E8D5DB] grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6">
             <div>
               <dt className="text-sm font-medium text-[#35232A]">
                 100 % fait main
@@ -676,13 +790,15 @@ export default function App() {
           </dl>
         </section>
 
+        <CategoryMarquee />
+
         {/* Section 2: Featured Collection Grid */}
         <section
           id="boutique"
           className="scroll-mt-20 border-t border-[#E8D5DB] bg-[#FDF8F9]"
         >
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+            <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
               <div>
                 <p className="text-xs text-[#705660] mb-2">
                   Collection Theaelisahouse · Prix de base en FCFA
@@ -739,10 +855,10 @@ export default function App() {
                   ))}
                 </select>
               </div>
-            </div>
+            </Reveal>
 
             {/* Interactive Category Filter Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 mb-8 border-b border-[#E8D5DB]">
+            <Reveal delay={80} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8 mb-8 border-b border-[#E8D5DB]">
               <div
                 role="group"
                 aria-label="Filtrer par catégorie"
@@ -773,7 +889,7 @@ export default function App() {
                   Conversion indicative depuis le FCFA.
                 </p>
               )}
-            </div>
+            </Reveal>
 
             {filteredProducts.length === 0 ? (
               <div className="py-20 text-center border border-[#E8D5DB] rounded-sm bg-[#F6ECEF]/50">
@@ -797,7 +913,7 @@ export default function App() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
-                {filteredProducts.map((product) => {
+                {filteredProducts.map((product, index) => {
                   const defaultSwatch =
                     product.swatches.find((s) => s.inStock) ||
                     product.swatches[0];
@@ -805,124 +921,124 @@ export default function App() {
                   const isAdded = recentlyAddedId === product.id;
 
                   return (
-                    <article
-                      key={product.id}
-                      className="group flex flex-col transition-tactile hover:-translate-y-0.5"
-                    >
-                      <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-sm overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProduct(product)}
-                          className="block w-full h-full cursor-pointer text-left"
-                          aria-label={`Voir la fiche de ${product.name}`}
-                        >
-                          <ResilientImage
-                            src={product.image}
-                            alt={product.imageAlt}
-                            fallbackLabel={product.name}
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                          />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleFavorite(product.id)}
-                          aria-label={
-                            isFav
-                              ? `Retirer ${product.name} des favoris`
-                              : `Ajouter ${product.name} aux favoris`
-                          }
-                          aria-pressed={isFav}
-                          className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-sm transition-tactile cursor-pointer ${
-                            isFav
-                              ? 'bg-[#9F3E60] text-[#FDF8F9]'
-                              : 'bg-[#FDF8F9]/90 text-[#35232A] hover:bg-[#FFFFFF]'
-                          }`}
-                        >
-                          <Heart
-                            className="w-4 h-4"
-                            fill={isFav ? 'currentColor' : 'none'}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-
-                      <div className="pt-4 flex-1 flex flex-col">
-                        <div className="flex items-center gap-2 text-xs text-[#705660]">
-                          <span>{product.category}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{product.availabilityLabel}</span>
-                        </div>
-
-                        <div className="mt-1.5 flex items-baseline justify-between gap-4">
-                          <h3 className="text-[16px] font-semibold text-[#35232A]">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedProduct(product)}
-                              className="text-left hover:underline underline-offset-4 decoration-[#9F3E60]/60 cursor-pointer"
-                            >
-                              {product.name}
-                            </button>
-                          </h3>
-                          <span className="text-[15px] font-semibold text-[#35232A] tabular-nums shrink-0">
-                            {formatMoney(product.priceXof, currency)}
-                          </span>
-                        </div>
-
-                        {currency !== 'XOF' && (
-                          <p className="text-right text-[11px] text-[#705660] tabular-nums mt-0.5">
-                            {formatMoney(product.priceXof, 'XOF')}
-                          </p>
-                        )}
-
-                        <p className="mt-1.5 text-sm text-[#705660] leading-relaxed line-clamp-2">
-                          {product.shortDescription}
-                        </p>
-
-                        <div className="mt-auto pt-4 flex items-center justify-between gap-4">
-                          <div className="flex items-center gap-1.5">
-                            {product.swatches.map((swatch) => (
-                              <span
-                                key={swatch.id}
-                                title={swatch.name}
-                                className="inline-block w-3.5 h-3.5 rounded-full border border-black/15"
-                                style={{ backgroundColor: swatch.hex }}
-                              />
-                            ))}
-                            <span className="ml-1 text-xs text-[#705660] tabular-nums">
-                              {product.swatches.length} coloris
-                            </span>
-                          </div>
+                    <Reveal key={product.id} delay={(index % 3) * 80}>
+                      <article className="group h-full flex flex-col transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl hover:shadow-[#9F3E60]/10">
+                        <div className="relative aspect-[4/3] w-full bg-[#F6ECEF] rounded-sm overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProduct(product)}
+                            className="block w-full h-full cursor-pointer text-left"
+                            aria-label={`Voir la fiche de ${product.name}`}
+                          >
+                            <ResilientImage
+                              src={product.image}
+                              alt={product.imageAlt}
+                              fallbackLabel={product.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-[1.04]"
+                            />
+                          </button>
 
                           <button
                             type="button"
-                            onClick={() =>
-                              handleAddToCart(product.id, defaultSwatch.id, 1)
+                            onClick={() => handleToggleFavorite(product.id)}
+                            aria-label={
+                              isFav
+                                ? `Retirer ${product.name} des favoris`
+                                : `Ajouter ${product.name} aux favoris`
                             }
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
-                              isAdded
+                            aria-pressed={isFav}
+                            className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-sm transition-tactile cursor-pointer ${
+                              isFav
                                 ? 'bg-[#9F3E60] text-[#FDF8F9]'
-                                : 'bg-[#FBE9EF] text-[#35232A] hover:bg-[#9F3E60] hover:text-[#FDF8F9]'
+                                : 'bg-[#FDF8F9]/90 text-[#35232A] hover:bg-[#FFFFFF]'
                             }`}
                           >
-                            {isAdded ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Ajouté</span>
-                              </>
-                            ) : (
-                              <>
-                                <ShoppingBag
-                                  className="w-3.5 h-3.5"
-                                  aria-hidden="true"
-                                />
-                                <span>Ajouter</span>
-                              </>
-                            )}
+                            <Heart
+                              className="w-4 h-4"
+                              fill={isFav ? 'currentColor' : 'none'}
+                              aria-hidden="true"
+                            />
                           </button>
                         </div>
-                      </div>
-                    </article>
+
+                        <div className="pt-4 flex-1 flex flex-col">
+                          <div className="flex items-center gap-2 text-xs text-[#705660]">
+                            <span>{product.category}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{product.availabilityLabel}</span>
+                          </div>
+
+                          <div className="mt-1.5 flex items-baseline justify-between gap-4">
+                            <h3 className="text-[16px] font-semibold text-[#35232A]">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedProduct(product)}
+                                className="text-left hover:underline underline-offset-4 decoration-[#9F3E60]/60 cursor-pointer"
+                              >
+                                {product.name}
+                              </button>
+                            </h3>
+                            <span className="text-[15px] font-semibold text-[#35232A] tabular-nums shrink-0">
+                              {formatMoney(product.priceXof, currency)}
+                            </span>
+                          </div>
+
+                          {currency !== 'XOF' && (
+                            <p className="text-right text-[11px] text-[#705660] tabular-nums mt-0.5">
+                              {formatMoney(product.priceXof, 'XOF')}
+                            </p>
+                          )}
+
+                          <p className="mt-1.5 text-sm text-[#705660] leading-relaxed line-clamp-2">
+                            {product.shortDescription}
+                          </p>
+
+                          <div className="mt-auto pt-4 flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-1.5">
+                              {product.swatches.map((swatch) => (
+                                <span
+                                  key={swatch.id}
+                                  title={swatch.name}
+                                  className="inline-block w-3.5 h-3.5 rounded-full border border-black/15"
+                                  style={{ backgroundColor: swatch.hex }}
+                                />
+                              ))}
+                              <span className="ml-1 text-xs text-[#705660] tabular-nums">
+                                {product.swatches.length} coloris
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAddToCart(product.id, defaultSwatch.id, 1)
+                              }
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-sm transition-tactile whitespace-nowrap shrink-0 cursor-pointer ${
+                                isAdded
+                                  ? 'bg-[#9F3E60] text-[#FDF8F9]'
+                                  : 'bg-[#FBE9EF] text-[#35232A] hover:bg-[#9F3E60] hover:text-[#FDF8F9]'
+                              }`}
+                            >
+                              {isAdded ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Ajouté</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ShoppingBag
+                                    className="w-3.5 h-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Ajouter</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    </Reveal>
                   );
                 })}
 
@@ -967,7 +1083,7 @@ export default function App() {
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
               {/* Left Narrative Pillars + Testimonial */}
-              <div className="lg:col-span-6 space-y-10">
+              <Reveal className="lg:col-span-6 space-y-10">
                 <div>
                   <p className="text-xs text-[#705660] mb-2">
                     Savoir-faire · Theaelisahouse
@@ -1002,43 +1118,44 @@ export default function App() {
                     · {CLIENT_TESTIMONIAL.context}
                   </figcaption>
                 </figure>
-              </div>
+              </Reveal>
 
               {/* Right Yarn & Stitch Specification Cards */}
               <div className="lg:col-span-6 space-y-4">
-                <p className="text-xs text-[#705660] mb-3">
-                  Matières &amp; schémas de points utilisés
-                </p>
+                <Reveal>
+                  <p className="text-xs text-[#705660] mb-3">
+                    Matières &amp; schémas de points utilisés
+                  </p>
+                </Reveal>
 
-                {YARN_LIBRARY.map((yarn) => (
-                  <div
-                    key={yarn.id}
-                    className="p-6 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm flex items-start justify-between gap-6"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: yarn.swatchHex }}
-                          aria-hidden="true"
-                        />
-                        <h3 className="text-base font-semibold text-[#35232A]">
-                          {yarn.name}
-                        </h3>
+                {YARN_LIBRARY.map((yarn, index) => (
+                  <Reveal key={yarn.id} delay={index * 70}>
+                    <div className="group p-6 bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm flex items-start justify-between gap-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-[#E2BCC9] hover:shadow-lg hover:shadow-[#9F3E60]/5">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0 transition-transform duration-300 group-hover:scale-125"
+                            style={{ backgroundColor: yarn.swatchHex }}
+                            aria-hidden="true"
+                          />
+                          <h3 className="text-base font-semibold text-[#35232A]">
+                            {yarn.name}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-[#705660]">{yarn.origin}</p>
+                        <p className="text-sm text-[#705660] leading-relaxed max-w-[42ch]">
+                          {yarn.note}
+                        </p>
                       </div>
-                      <p className="text-xs text-[#705660]">{yarn.origin}</p>
-                      <p className="text-sm text-[#705660] leading-relaxed max-w-[42ch]">
-                        {yarn.note}
-                      </p>
-                    </div>
 
-                    <div className="shrink-0 text-[#9F3E60] pt-1">
-                      <StitchMotif
-                        variant={yarn.stitchType}
-                        className="w-16 h-10"
-                      />
+                      <div className="shrink-0 text-[#9F3E60] pt-1 transition-transform duration-300 group-hover:scale-110">
+                        <StitchMotif
+                          variant={yarn.stitchType}
+                          className="w-16 h-10"
+                        />
+                      </div>
                     </div>
-                  </div>
+                  </Reveal>
                 ))}
               </div>
             </div>
@@ -1052,7 +1169,7 @@ export default function App() {
         >
           <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-16 lg:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-              <div className="lg:col-span-5 space-y-4">
+              <Reveal className="lg:col-span-5 space-y-4">
                 <p className="text-xs text-[#705660]">Commandes spéciales</p>
                 <h2 className="font-display text-3xl sm:text-[36px] font-normal tracking-tight text-[#35232A] balance-text">
                   Imaginer une création rien que pour vous.
@@ -1079,9 +1196,9 @@ export default function App() {
                     <dd className="text-[#35232A]">atelier@theaelisahouse.com</dd>
                   </div>
                 </dl>
-              </div>
+              </Reveal>
 
-              <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm p-6 sm:p-8">
+              <Reveal delay={120} className="lg:col-span-7 bg-[#FFFFFF] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 shadow-[0_12px_36px_rgba(53,35,42,0.04)]">
                 {lastCustomRef ? (
                   <div className="py-6 space-y-4">
                     <div className="flex items-start gap-3">
@@ -1293,7 +1410,7 @@ export default function App() {
                     </div>
                   </form>
                 )}
-              </div>
+              </Reveal>
             </div>
           </div>
         </section>
@@ -1370,7 +1487,7 @@ export default function App() {
         isFavorite={
           selectedProduct ? favorites.includes(selectedProduct.id) : false
         }
-        onClose={() => setSelectedProduct(null)}
+        onClose={closeProductModal}
         onToggleFavorite={handleToggleFavorite}
         onAddToCart={handleAddToCart}
       />
@@ -1382,7 +1499,7 @@ export default function App() {
         items={cart}
         products={products}
         onCurrencyChange={setCurrency}
-        onClose={() => setIsCartOpen(false)}
+        onClose={closeCartDrawer}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onPlaceOrder={handlePlaceOrder}
@@ -1398,7 +1515,7 @@ export default function App() {
         favoriteIds={favorites}
         customRequests={customRequests}
         products={products}
-        onClose={() => setIsOrdersOpen(false)}
+        onClose={closeOrdersDrawer}
         onToggleFavorite={handleToggleFavorite}
         onSelectProduct={(product) => setSelectedProduct(product)}
         onQuickAdd={(productId, swatchId) =>
@@ -1410,50 +1527,51 @@ export default function App() {
       <AtelierAccessModal
         isOpen={isAtelierAccessOpen}
         currentUser={currentUser}
-        onClose={() => {
-          setIsAtelierAccessOpen(false);
-          clearAtelierUrlHint();
-        }}
-        onUnlocked={() => {
-          setIsAtelierAccessOpen(false);
-          setIsAtelierOpen(true);
-        }}
+        onClose={closeAtelierAccess}
+        onUnlocked={unlockAtelier}
       />
 
-      {/* Atelier Owner Real-Time Drawer */}
-      <AtelierDrawer
-        isOpen={isAtelierOpen && ownerAuthorized}
-        products={products}
-        isCatalogSeeded={isCatalogSeeded}
-        adminOrders={adminOrders}
-        adminCustomRequests={adminCustomRequests}
-        currency={currency}
-        ownerEmail={currentUser?.email ?? null}
-        onClose={() => {
-          setIsAtelierOpen(false);
-          clearAtelierUrlHint();
-        }}
-        onLock={() => {
-          void signOutOwner();
-          setIsAtelierOpen(false);
-          clearAtelierUrlHint();
-          setToast({
-            message: 'Déconnecté de l’Espace Atelier.',
-          });
-        }}
-        onSaveProduct={handleSaveProduct}
-        onDeleteProduct={handleDeleteProduct}
-        onSeedDefaults={handleSeedDefaults}
-        onUpdateOrderStatus={handleUpdateOrderStatus}
-        onUpdateCustomStatus={handleUpdateCustomStatus}
-      />
+      {/* Private Full-Screen Shop Administration */}
+      {isAtelierOpen && ownerAuthorized && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#FDF8F9] text-sm text-[#705660]">
+              Chargement de l’Espace Administration…
+            </div>
+          }
+        >
+          <AdminDashboard
+            products={products}
+            isCatalogSeeded={isCatalogSeeded}
+            adminOrders={adminOrders}
+            adminCustomRequests={adminCustomRequests}
+            currency={currency}
+            ownerEmail={currentUser?.email ?? null}
+            onClose={closeAdmin}
+            onLock={() => {
+              void signOutOwner();
+              setAdminAuthorized(false);
+              setIsAtelierOpen(false);
+              clearAtelierUrlHint();
+              setToast({
+                message: 'Déconnecté de l’Espace Administration.',
+              });
+            }}
+            onSaveProduct={handleSaveProduct}
+            onDeleteProduct={handleDeleteProduct}
+            onSeedDefaults={handleSeedDefaults}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            onUpdateCustomStatus={handleUpdateCustomStatus}
+          />
+        </Suspense>
+      )}
 
       {/* Subtle Toast Notification */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-4 px-4 py-3 bg-[#35232A] text-[#FDF8F9] rounded-sm shadow-lg text-sm max-w-[340px]"
+          className="animate-toast-in fixed bottom-5 right-5 z-50 flex items-center gap-4 px-4 py-3 bg-[#35232A] text-[#FDF8F9] rounded-sm shadow-lg text-sm max-w-[340px]"
         >
           <span className="truncate">{toast.message}</span>
           {toast.actionLabel && toast.onAction && (

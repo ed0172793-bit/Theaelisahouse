@@ -5,6 +5,8 @@ interface ResilientImageProps {
   alt: string;
   className?: string;
   fallbackLabel?: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 export function ResilientImage({
@@ -12,6 +14,8 @@ export function ResilientImage({
   alt,
   className = '',
   fallbackLabel,
+  loading = 'eager',
+  fetchPriority,
 }: ResilientImageProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showFallback = !src || failedSrc === src;
@@ -54,9 +58,28 @@ export function ResilientImage({
 
   return (
     <img
+      key={src}
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
+      data-fade=""
+      ref={(img) => {
+        if (img?.complete && img.naturalWidth > 0) img.setAttribute('data-loaded', '');
+      }}
+      onLoad={(event) => {
+        const img = event.currentTarget;
+        if (typeof img.decode === 'function') {
+          img.decode().then(
+            () => img.setAttribute('data-loaded', ''),
+            () => img.setAttribute('data-loaded', '')
+          );
+        } else {
+          img.setAttribute('data-loaded', '');
+        }
+      }}
       onError={() => setFailedSrc(src)}
       className={className}
     />

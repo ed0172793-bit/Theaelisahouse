@@ -38,6 +38,40 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidEmail(val) {
+      return isValidString(val, 3, 180) &&
+        val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidColorHex(val) {
+      return isValidString(val, 4, 9) && val.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isValidSwatch(swatch) {
+      return swatch is map &&
+      swatch.keys().hasOnly(['id', 'name', 'hex', 'inStock']) &&
+      isValidId(swatch.id) &&
+      isValidString(swatch.name, 1, 60) &&
+      isValidColorHex(swatch.hex) &&
+      swatch.inStock is bool;
+    }
+
+    function hasValidSwatches(swatches) {
+      return swatches is list &&
+      swatches.size() >= 1 &&
+      swatches.size() <= 10 &&
+      isValidSwatch(swatches[0]) &&
+      (swatches.size() < 2 || isValidSwatch(swatches[1])) &&
+      (swatches.size() < 3 || isValidSwatch(swatches[2])) &&
+      (swatches.size() < 4 || isValidSwatch(swatches[3])) &&
+      (swatches.size() < 5 || isValidSwatch(swatches[4])) &&
+      (swatches.size() < 6 || isValidSwatch(swatches[5])) &&
+      (swatches.size() < 7 || isValidSwatch(swatches[6])) &&
+      (swatches.size() < 8 || isValidSwatch(swatches[7])) &&
+      (swatches.size() < 9 || isValidSwatch(swatches[8])) &&
+      (swatches.size() < 10 || isValidSwatch(swatches[9]));
+    }
+
     function isValidProduct(data) {
       return data.keys().hasAll([
         'id',
@@ -99,10 +133,7 @@ service cloud.firestore {
       isValidString(data.stitchName, 0, 120) &&
       isValidString(data.image, 0, 400000) &&
       isValidString(data.imageAlt, 0, 300) &&
-      data.swatches is list &&
-      data.swatches.size() >= 1 &&
-      data.swatches.size() <= 10 &&
-      data.swatches[0] is map &&
+      hasValidSwatches(data.swatches) &&
       (data.featuredRank is int || data.featuredRank is float) &&
       data.featuredRank >= 0 &&
       data.featuredRank <= 10000 &&
@@ -116,12 +147,70 @@ service cloud.firestore {
       ship.keys().hasAll(['fullName', 'email', 'phone', 'address', 'postalCode', 'city', 'notes']) &&
       ship.keys().hasOnly(['fullName', 'email', 'phone', 'address', 'postalCode', 'city', 'notes']) &&
       isValidString(ship.fullName, 1, 120) &&
-      isValidString(ship.email, 3, 180) &&
+      isValidEmail(ship.email) &&
       isValidString(ship.phone, 4, 40) &&
       isValidString(ship.address, 2, 300) &&
       isValidString(ship.postalCode, 0, 24) &&
       isValidString(ship.city, 1, 100) &&
       isValidString(ship.notes, 0, 500);
+    }
+
+    function isValidOrderItem(item) {
+      return item is map &&
+      item.keys().hasAll([
+        'productId',
+        'name',
+        'swatchName',
+        'swatchHex',
+        'unitPriceXof',
+        'quantity'
+      ]) &&
+      item.keys().hasOnly([
+        'productId',
+        'name',
+        'swatchName',
+        'swatchHex',
+        'unitPriceXof',
+        'quantity',
+        'image'
+      ]) &&
+      isValidId(item.productId) &&
+      isValidString(item.name, 1, 120) &&
+      isValidString(item.swatchName, 0, 60) &&
+      isValidColorHex(item.swatchHex) &&
+      (item.unitPriceXof is int || item.unitPriceXof is float) &&
+      item.unitPriceXof > 0 &&
+      item.unitPriceXof <= 50000000 &&
+      item.quantity is int &&
+      item.quantity >= 1 &&
+      item.quantity <= 20 &&
+      (!item.keys().hasAll(['image']) || isValidString(item.image, 0, 500));
+    }
+
+    function hasValidOrderItems(items) {
+      return items is list &&
+      items.size() >= 1 &&
+      items.size() <= 20 &&
+      isValidOrderItem(items[0]) &&
+      (items.size() < 2 || isValidOrderItem(items[1])) &&
+      (items.size() < 3 || isValidOrderItem(items[2])) &&
+      (items.size() < 4 || isValidOrderItem(items[3])) &&
+      (items.size() < 5 || isValidOrderItem(items[4])) &&
+      (items.size() < 6 || isValidOrderItem(items[5])) &&
+      (items.size() < 7 || isValidOrderItem(items[6])) &&
+      (items.size() < 8 || isValidOrderItem(items[7])) &&
+      (items.size() < 9 || isValidOrderItem(items[8])) &&
+      (items.size() < 10 || isValidOrderItem(items[9])) &&
+      (items.size() < 11 || isValidOrderItem(items[10])) &&
+      (items.size() < 12 || isValidOrderItem(items[11])) &&
+      (items.size() < 13 || isValidOrderItem(items[12])) &&
+      (items.size() < 14 || isValidOrderItem(items[13])) &&
+      (items.size() < 15 || isValidOrderItem(items[14])) &&
+      (items.size() < 16 || isValidOrderItem(items[15])) &&
+      (items.size() < 17 || isValidOrderItem(items[16])) &&
+      (items.size() < 18 || isValidOrderItem(items[17])) &&
+      (items.size() < 19 || isValidOrderItem(items[18])) &&
+      (items.size() < 20 || isValidOrderItem(items[19]));
     }
 
     function isValidOrder(data) {
@@ -169,10 +258,7 @@ service cloud.firestore {
       (data.totalXof is int || data.totalXof is float) &&
       data.totalXof == data.subtotalXof + data.shippingFeeXof &&
       isValidShipping(data.shipping) &&
-      data.items is list &&
-      data.items.size() >= 1 &&
-      data.items.size() <= 20 &&
-      data.items[0] is map &&
+      hasValidOrderItems(data.items) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -213,7 +299,7 @@ service cloud.firestore {
       isValidString(data.preferredColor, 0, 120) &&
       isValidString(data.budgetRange, 1, 80) &&
       isValidString(data.fullName, 1, 120) &&
-      isValidString(data.email, 3, 180) &&
+      isValidEmail(data.email) &&
       isValidString(data.details, 1, 1500) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;

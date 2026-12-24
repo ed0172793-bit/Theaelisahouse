@@ -10,6 +10,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocFromServer,
   getFirestore,
   limit,
@@ -68,19 +69,18 @@ export function handleFirestoreError(
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
       userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
       providerInfo:
         auth.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
-          email: provider.email,
         })) || [],
     },
     operationType,
     path,
   };
+  // Ne pas journaliser les PII client (adresse e-mail) dans la console.
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
@@ -98,6 +98,11 @@ export async function testConnection(): Promise<void> {
   }
 }
 
+// Short-lived session cache for /admins/{uid} grants (this collection is read-only for clients).
+// Firestore rules remain the source of truth on every write.
+const ADMIN_GRANT_TTL_MS = 5 * 60 * 1000;
+const adminGrantCache = new Map<string, { granted: boolean; expiresAt: number }>();
+
 export function isOwnerUser(user: User | null): boolean {
   if (!user) return false;
   return (
@@ -107,13 +112,41 @@ export function isOwnerUser(user: User | null): boolean {
   );
 }
 
+/** Mirrors firestore.rules isAdmin(): verified owner email OR /admins/{uid} record. */
+export async function checkAdminAccess(user: User | null): Promise<boolean> {
+  if (!user) return false;
+  if (isOwnerUser(user)) return true;
+  const cached = adminGrantCache.get(user.uid);
+  if (cached && cached.expiresAt > Date.now()) return cached.granted;
+
+  try {
+    const snapshot = await getDoc(doc(db, 'admins', user.uid));
+    const granted = snapshot.exists();
+    adminGrantCache.set(user.uid, {
+      granted,
+      expiresAt: Date.now() + ADMIN_GRANT_TTL_MS,
+    });
+    return granted;
+  } catch (error) {
+    console.error('Admin access check failed:', error);
+    return false;
+  }
+}
+
+export function clearAdminAccessCache(uid?: string): void {
+  if (uid) adminGrantCache.delete(uid);
+  else adminGrantCache.clear();
+}
+
 export async function signInOwnerWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signOutOwner(): Promise<void> {
+  const uid = auth.currentUser?.uid;
   await signOut(auth);
+  clearAdminAccessCache(uid);
 }
 
 function sanitizeId(rawId: string, fallbackPrefix: string): string {

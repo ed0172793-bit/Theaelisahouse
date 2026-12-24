@@ -15,6 +15,7 @@ import {
   STANDARD_SHIPPING_FEE_XOF,
 } from '../data/products';
 import { ResilientImage } from './ResilientImage';
+import { EMAIL_PATTERN } from '../lib/localStore';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -133,7 +134,7 @@ export function CartDrawer({
       setFormError('Merci de renseigner tous les champs obligatoires de livraison.');
       return;
     }
-    if (!shipping.email.includes('@')) {
+    if (!EMAIL_PATTERN.test(shipping.email.trim())) {
       setFormError('Veuillez indiquer une adresse e-mail valide.');
       return;
     }
@@ -153,7 +154,7 @@ export function CartDrawer({
       onClick={handleClose}
     >
       <aside
-        className="w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] flex flex-col"
+        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] shadow-2xl shadow-[#35232A]/10 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drawer Header */}

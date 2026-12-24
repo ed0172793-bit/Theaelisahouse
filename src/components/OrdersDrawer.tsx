@@ -68,7 +68,7 @@ export function OrdersDrawer({
       onClick={onClose}
     >
       <aside
-        className="w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] flex flex-col"
+        className="animate-drawer-in w-full max-w-[460px] h-full bg-[#FDF8F9] border-l border-[#E8D5DB] shadow-2xl shadow-[#35232A]/10 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-6 py-5 border-b border-[#E8D5DB] flex items-center justify-between gap-4">

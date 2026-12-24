@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Lock, LogOut, X } from 'lucide-react';
 import { User } from 'firebase/auth';
 import {
-  isOwnerUser,
+  checkAdminAccess,
   signInOwnerWithGoogle,
   signOutOwner,
 } from '../lib/firebase';
@@ -22,13 +22,21 @@ export function AtelierAccessModal({
 }: AtelierAccessModalProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     setError('');
-    if (isOwnerUser(currentUser)) {
-      onUnlocked();
-    }
+    setAccessDenied(false);
+    void checkAdminAccess(currentUser).then((allowed) => {
+      if (cancelled) return;
+      if (allowed) onUnlocked();
+      else if (currentUser) setAccessDenied(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, currentUser, onUnlocked]);
 
   useEffect(() => {
@@ -42,18 +50,18 @@ export function AtelierAccessModal({
 
   if (!isOpen) return null;
 
-  const isUnauthorizedSignedIn = currentUser !== null && !isOwnerUser(currentUser);
-
   const handleGoogleSignIn = async () => {
     setLoading(true);
     setError('');
+    setAccessDenied(false);
     try {
       const user = await signInOwnerWithGoogle();
-      if (isOwnerUser(user)) {
+      if (await checkAdminAccess(user)) {
         onUnlocked();
       } else {
+        setAccessDenied(true);
         setError(
-          'Ce compte Google n’est pas autorisé à gérer le catalogue Theaelisahouse.'
+          'Ce compte Google n’est pas autorisé à gérer la boutique Theaelisahouse.'
         );
       }
     } catch (err) {
@@ -71,6 +79,7 @@ export function AtelierAccessModal({
     try {
       await signOutOwner();
       setError('');
+      setAccessDenied(false);
     } finally {
       setLoading(false);
     }
@@ -85,7 +94,7 @@ export function AtelierAccessModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 space-y-6"
+        className="animate-modal-in relative w-full max-w-[420px] bg-[#FDF8F9] border border-[#E8D5DB] rounded-sm p-6 sm:p-8 space-y-6 shadow-xl shadow-[#35232A]/10"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -109,17 +118,16 @@ export function AtelierAccessModal({
             Ouvrir l’Espace Atelier
           </h2>
           <p className="text-sm text-[#705660] leading-relaxed">
-            Connectez-vous avec votre compte Google propriétaire pour publier vos
-            nouvelles créations, modifier vos prix et suivre les commandes reçues
-            en temps réel sur tous vos appareils.
+            Connectez-vous avec votre compte Google autorisé pour gérer le catalogue,
+            les prix et suivre les commandes reçues en temps réel sur tous vos appareils.
           </p>
         </div>
 
-        {isUnauthorizedSignedIn && (
+        {accessDenied && currentUser && (
           <div className="p-3.5 bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm text-xs text-[#7A271A] space-y-2">
             <p>
-              Connecté en tant que <strong>{currentUser.email}</strong> — ce
-              compte n’a pas les droits propriétaire.
+              Connecté en tant que <strong>{currentUser.email}</strong> — ce compte
+              n’a pas les droits d’administration.
             </p>
             <button
               type="button"
@@ -133,7 +141,7 @@ export function AtelierAccessModal({
           </div>
         )}
 
-        {error && !isUnauthorizedSignedIn && (
+        {error && !accessDenied && (
           <p
             role="alert"
             className="text-xs text-[#7A271A] bg-[#FDF3F1] border border-[#F0CFC9] rounded-sm px-3 py-2"
