@@ -1,4 +1,4 @@
-import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -142,6 +142,7 @@ export default function App() {
   const [isCatalogSeeded, setIsCatalogSeeded] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [adminAuthorized, setAdminAuthorized] = useState(false);
+  const localAdminRef = useRef(false);
   const [adminOrders, setAdminOrders] = useState<OrderRecord[]>([]);
   const [adminCustomRequests, setAdminCustomRequests] = useState<CustomRequest[]>([]);
 
@@ -227,7 +228,13 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void checkAdminAccess(currentUser).then((allowed) => {
-      if (!cancelled) setAdminAuthorized(allowed);
+      if (cancelled) return;
+      if (allowed) {
+        localAdminRef.current = false;
+        setAdminAuthorized(true);
+      } else {
+        setAdminAuthorized(localAdminRef.current);
+      }
     });
     return () => {
       cancelled = true;
@@ -352,7 +359,9 @@ export default function App() {
     setIsAtelierAccessOpen(false);
     clearAtelierUrlHint();
   }, []);
-  const unlockAtelier = useCallback(() => {
+  const unlockAtelier = useCallback((localBypass = false) => {
+    localAdminRef.current = localBypass;
+    setAdminAuthorized(true);
     setIsAtelierAccessOpen(false);
     setIsAtelierOpen(true);
   }, []);
@@ -398,13 +407,13 @@ export default function App() {
     filteredProducts.length % 3 === 2;
 
   const handleSaveProduct = async (saved: Product, isNew: boolean) => {
-    if (!currentUser || !adminAuthorized) {
+    if (!adminAuthorized) {
       throw new Error('Non autorisé');
     }
     const savedDoc = await saveProductToFirestore(
       { ...saved, featuredRank: isNew ? 0 : saved.featuredRank },
       isNew,
-      currentUser.uid
+      currentUser?.uid ?? 'local-admin'
     );
     if (selectedProduct && selectedProduct.id === savedDoc.id) {
       setSelectedProduct(savedDoc);
@@ -430,8 +439,8 @@ export default function App() {
   };
 
   const handleSeedDefaults = async () => {
-    if (!currentUser || !adminAuthorized) return;
-    await seedDefaultProducts(currentUser.uid, PRODUCTS);
+    if (!adminAuthorized) return;
+    await seedDefaultProducts(currentUser?.uid ?? 'local-admin', PRODUCTS);
     setToast({
       message: 'Les 5 modèles de départ sont maintenant synchronisés en temps réel.',
     });
@@ -1666,6 +1675,7 @@ export default function App() {
             ownerEmail={currentUser?.email ?? null}
             onClose={closeAdmin}
             onLock={() => {
+              localAdminRef.current = false;
               void signOutOwner();
               setAdminAuthorized(false);
               setIsAtelierOpen(false);
