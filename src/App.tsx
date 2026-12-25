@@ -28,7 +28,6 @@ import {
   CURRENCIES,
   formatMoney,
   FREE_SHIPPING_THRESHOLD_XOF,
-  getCustomBudgetOptions,
   HERO_IMAGE,
   PRODUCTS,
   STANDARD_SHIPPING_FEE_XOF,
@@ -55,14 +54,18 @@ import {
   subscribeAdminCustomRequests,
   subscribeAdminOrders,
   subscribeProducts,
+  getBudgetOptionsFromFirestore,
+  saveBudgetOptionsToFirestore,
   testConnection,
   updateCustomRequestQuoteInFirestore,
   updateCustomRequestStatusInFirestore,
   updateOrderStatusInFirestore,
 } from './lib/firebase';
 import {
+  DEFAULT_BUDGET_OPTIONS,
   EMAIL_PATTERN,
   isValidCatalogProduct,
+  parseBudgetOptions,
   readCart,
   readCurrency,
   readCustomRequests,
@@ -185,15 +188,36 @@ export default function App() {
   const [customMoreOpen, setCustomMoreOpen] = useState(false);
   const [lastCustomRef, setLastCustomRef] = useState<string | null>(null);
   const [lastCustomWhatsAppMessage, setLastCustomWhatsAppMessage] = useState<string>('');
+  const [budgetOptions, setBudgetOptions] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('THEAELISA_CUSTOM_BUDGET_OPTIONS_V1');
+      const parsed = raw ? parseBudgetOptions(JSON.parse(raw)) : [];
+      return parsed.length > 0 ? parsed : [...DEFAULT_BUDGET_OPTIONS];
+    } catch {
+      return [...DEFAULT_BUDGET_OPTIONS];
+    }
+  });
 
-  const budgetOptions = useMemo(
-    () => getCustomBudgetOptions(currency),
-    [currency]
-  );
+  useEffect(() => {
+    setCustomForm((f) => ({
+      ...f,
+      budgetIndex: Math.min(f.budgetIndex, Math.max(0, budgetOptions.length - 1)),
+    }));
+  }, [budgetOptions.length]);
 
   // Boot Firestore connectivity check and real-time public catalog listener
   useEffect(() => {
     void testConnection();
+    void getBudgetOptionsFromFirestore()
+      .then((opts) => {
+        if (opts.length > 0) {
+          setBudgetOptions(opts);
+          try { localStorage.setItem('THEAELISA_CUSTOM_BUDGET_OPTIONS_V1', JSON.stringify(opts)); } catch { /* ignore */ }
+        }
+      })
+      .catch(() => {
+        // garde les options locales par dǸfaut
+      });
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       clearAdminAccessCache();
@@ -709,6 +733,15 @@ export default function App() {
   };
 
 
+
+  const handleSaveBudgetOptions = async (options: string[]) => {
+    if (!adminAuthorized) return;
+    const safe = options.map((v) => v.trim()).filter(Boolean).slice(0, 12);
+    if (safe.length === 0) throw new Error('Ajoutez au moins une fourchette.');
+    await saveBudgetOptionsToFirestore(safe);
+    setBudgetOptions(safe);
+    try { localStorage.setItem('THEAELISA_CUSTOM_BUDGET_OPTIONS_V1', JSON.stringify(safe)); } catch { /* ignore */ }
+  };
   const handleUpdateCustomQuote = async (
     requestId: string,
     quote: { status: string; quoteAmountXof: number; quoteNote: string }
@@ -1702,6 +1735,8 @@ export default function App() {
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateCustomStatus={handleUpdateCustomStatus}
             onUpdateCustomQuote={handleUpdateCustomQuote}
+            budgetOptions={budgetOptions}
+            onSaveBudgetOptions={handleSaveBudgetOptions}
           />
         </Suspense>
       )}

@@ -31,6 +31,8 @@ interface AdminDashboardProps {
   onUpdateOrderStatus: (orderId: string, status: string) => Promise<void>;
   onUpdateCustomStatus: (requestId: string, status: string) => Promise<void>;
   onUpdateCustomQuote: (requestId: string, quote: { status: string; quoteAmountXof: number; quoteNote: string }) => Promise<void>;
+  budgetOptions: string[];
+  onSaveBudgetOptions: (options: string[]) => Promise<void>;
 }
 
 const NAV_ITEMS: Array<{
@@ -80,6 +82,8 @@ export function AdminDashboard({
   onUpdateOrderStatus,
   onUpdateCustomStatus,
   onUpdateCustomQuote,
+  budgetOptions,
+  onSaveBudgetOptions,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [startInForm, setStartInForm] = useState(false);
@@ -315,6 +319,8 @@ export function AdminDashboard({
                   onNotify={setFeedback}
                   onUpdateStatus={onUpdateCustomStatus}
                   onUpdateQuote={onUpdateCustomQuote}
+                  budgetOptions={budgetOptions}
+                  onSaveBudgetOptions={onSaveBudgetOptions}
                 />
               )}
             </div>

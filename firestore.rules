@@ -395,5 +395,18 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quoteAmountXof', 'quoteNote', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(requestId);
     }
+
+    // Site settings: public read (form options), admin write.
+    match /siteSettings/{settingId} {
+      allow get, list: if settingId == 'customForm';
+      allow create, update: if isAdmin() &&
+        settingId == 'customForm' &&
+        incoming().keys().hasOnly(['budgetOptions', 'updatedAt']) &&
+        incoming().budgetOptions is list &&
+        incoming().budgetOptions.size() >= 1 &&
+        incoming().budgetOptions.size() <= 12 &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && settingId == 'customForm';
+    }
   }
 }

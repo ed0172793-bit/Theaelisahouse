@@ -204,3 +204,23 @@ export function isValidCatalogProduct(product: unknown): product is Product {
     product.swatches.every(isValidSwatch)
   );
 }
+
+export const DEFAULT_BUDGET_OPTIONS = [
+  '25 000 - 45 000 FCFA',
+  '45 000 - 80 000 FCFA',
+  '80 000 - 140 000 FCFA',
+  'Plus de 140 000 FCFA',
+];
+
+export function parseBudgetOptions(value: unknown): string[] {
+  if (!Array.isArray(value)) return [...DEFAULT_BUDGET_OPTIONS];
+  const options = value
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim().slice(0, 80))
+    .filter(Boolean);
+  return options.length > 0 ? Array.from(new Set(options)).slice(0, 12) : [...DEFAULT_BUDGET_OPTIONS];
+}
+
+export function readBudgetOptions(key: string): string[] {
+  return parseBudgetOptions(parseJson(key));
+}

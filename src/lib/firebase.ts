@@ -556,3 +556,37 @@ export async function updateCustomRequestQuoteInFirestore(
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// Site settings (fourchettes budget sur mesure)
+// ---------------------------------------------------------------------------
+
+export async function getBudgetOptionsFromFirestore(): Promise<string[]> {
+  try {
+    const snap = await getDoc(doc(db, 'siteSettings', 'customForm'));
+    if (!snap.exists()) return [];
+    const data = snap.data() as { budgetOptions?: unknown };
+    if (!Array.isArray(data.budgetOptions)) return [];
+    return data.budgetOptions
+      .filter((v): v is string => typeof v === 'string')
+      .map((v) => clampString(v, 80))
+      .filter(Boolean)
+      .slice(0, 12);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'siteSettings/customForm');
+  }
+}
+
+export async function saveBudgetOptionsToFirestore(options: string[]): Promise<void> {
+  const safe = options.map((v) => clampString(v, 80)).filter(Boolean).slice(0, 12);
+  if (safe.length === 0) throw new Error('Ajoutez au moins une fourchette.');
+  try {
+    await setDoc(doc(db, 'siteSettings', 'customForm'), {
+      budgetOptions: safe,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'siteSettings/customForm');
+  }
+}

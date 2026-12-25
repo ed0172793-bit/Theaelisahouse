@@ -21,6 +21,8 @@ interface AdminCustomProps {
   onNotify: (feedback: AdminFeedback) => void;
   onUpdateStatus: (requestId: string, status: string) => Promise<void>;
   onUpdateQuote: (requestId: string, quote: { status: string; quoteAmountXof: number; quoteNote: string }) => Promise<void>;
+  budgetOptions: string[];
+  onSaveBudgetOptions: (options: string[]) => Promise<void>;
 }
 
 function escapeHtml(value: string): string {
@@ -32,11 +34,48 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function AdminCustom({ requests, currency, onNotify, onUpdateStatus, onUpdateQuote }: AdminCustomProps) {
+export function AdminCustom({ requests, currency, onNotify, onUpdateStatus, onUpdateQuote, budgetOptions, onSaveBudgetOptions }: AdminCustomProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, { amount: string; note: string; status: string }>>({});
+  const [budgetDraft, setBudgetDraft] = useState('');
+  const [savingBudgets, setSavingBudgets] = useState(false);
+
+  const handleAddBudget = async () => {
+    const value = budgetDraft.trim();
+    if (!value) return;
+    if (budgetOptions.includes(value)) {
+      onNotify({ type: 'error', message: 'Cette fourchette existe déjà.' });
+      return;
+    }
+    setSavingBudgets(true);
+    try {
+      await onSaveBudgetOptions([...budgetOptions, value]);
+      setBudgetDraft('');
+      onNotify({ type: 'success', message: 'Fourchette ajoutée.' });
+    } catch {
+      onNotify({ type: 'error', message: 'Impossible d’enregistrer les fourchettes.' });
+    } finally {
+      setSavingBudgets(false);
+    }
+  };
+
+  const handleRemoveBudget = async (value: string) => {
+    if (budgetOptions.length <= 1) {
+      onNotify({ type: 'error', message: 'Gardez au moins une fourchette.' });
+      return;
+    }
+    setSavingBudgets(true);
+    try {
+      await onSaveBudgetOptions(budgetOptions.filter((o) => o !== value));
+      onNotify({ type: 'success', message: 'Fourchette supprimée.' });
+    } catch {
+      onNotify({ type: 'error', message: 'Impossible d’enregistrer les fourchettes.' });
+    } finally {
+      setSavingBudgets(false);
+    }
+  };
 
   const filtered = requests.filter((req) => {
     const query = search.trim().toLowerCase();
@@ -163,6 +202,27 @@ export function AdminCustom({ requests, currency, onNotify, onUpdateStatus, onUp
 
   return (
     <div className="space-y-6">
+      <div className="bg-[#FFFFFF] border border-[#E8D5DB] rounded-2xl p-5 space-y-4">
+        <div>
+          <p className="text-sm font-medium text-[#35232A]">Fourchettes de budget (formulaire sur mesure)</p>
+          <p className="text-xs text-[#705660] mt-1">Ces options s’affichent aux clientes dans le formulaire “Sur mesure”.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {budgetOptions.map((opt) => (
+            <span key={opt} className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#FBE9EF] border border-[#E2BCC9] rounded-full text-xs text-[#35232A]">
+              {opt}
+              <button type="button" onClick={() => void handleRemoveBudget(opt)} disabled={savingBudgets} className="text-[#9F3E60] hover:text-[#7A2E48] disabled:opacity-50" aria-label={`Supprimer ${opt}`}>×</button>
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input value={budgetDraft} onChange={(e) => setBudgetDraft(e.target.value)} placeholder="Ex. 25 000 - 45 000 FCFA" className="flex-1 px-3 py-2.5 bg-white border border-[#E8D5DB] rounded-xl text-sm" />
+          <button type="button" onClick={() => void handleAddBudget()} disabled={savingBudgets || !budgetDraft.trim()} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#9F3E60] text-[#FDF8F9] text-xs font-medium btn-lisse hover:bg-[#82314D] disabled:opacity-60 cursor-pointer">
+            Ajouter
+          </button>
+        </div>
+      </div>
+
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
           <div className="relative">
