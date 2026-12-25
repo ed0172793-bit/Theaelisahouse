@@ -143,6 +143,8 @@ export function parseCustomRequests(raw: unknown): CustomRequest[] {
       email: str(req.email, 180),
       details: str(req.details, 1500),
       image: str(req.image, 400000),
+      quoteAmountXof: typeof req.quoteAmountXof === 'number' ? num(req.quoteAmountXof, 0, 50000000) : undefined,
+      quoteNote: str(req.quoteNote, 800),
     }))
     .filter((req) => req.id);
 }

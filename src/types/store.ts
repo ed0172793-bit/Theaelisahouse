@@ -92,4 +92,8 @@ export interface CustomRequest {
   details: string;
   /** Photo de référence (data URL compressée) ou URL ; optionnelle. */
   image?: string;
+  /** Montant du devis (FCFA) saisi par l'admin. */
+  quoteAmountXof?: number;
+  /** Note / conditions du devis. */
+  quoteNote?: string;
 }

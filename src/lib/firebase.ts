@@ -511,6 +511,8 @@ export function subscribeAdminCustomRequests(
           email: typeof data.email === 'string' ? data.email : '',
           details: typeof data.details === 'string' ? data.details : '',
           image: typeof data.image === 'string' ? data.image : '',
+          quoteAmountXof: typeof data.quoteAmountXof === 'number' ? data.quoteAmountXof : undefined,
+          quoteNote: typeof data.quoteNote === 'string' ? data.quoteNote : '',
         };
       });
       onData(list);
@@ -530,6 +532,24 @@ export async function updateCustomRequestStatusInFirestore(
   try {
     await updateDoc(doc(db, 'customRequests', safeId), {
       status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateCustomRequestQuoteInFirestore(
+  requestId: string,
+  quote: { status: string; quoteAmountXof: number; quoteNote: string }
+): Promise<void> {
+  const safeId = sanitizeId(requestId, 'DA');
+  const path = `customRequests/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'customRequests', safeId), {
+      status: quote.status,
+      quoteAmountXof: Math.max(0, Math.round(quote.quoteAmountXof)),
+      quoteNote: clampString(quote.quoteNote, 800),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

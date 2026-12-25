@@ -56,6 +56,7 @@ import {
   subscribeAdminOrders,
   subscribeProducts,
   testConnection,
+  updateCustomRequestQuoteInFirestore,
   updateCustomRequestStatusInFirestore,
   updateOrderStatusInFirestore,
 } from './lib/firebase';
@@ -707,6 +708,26 @@ export default function App() {
     });
   };
 
+
+  const handleUpdateCustomQuote = async (
+    requestId: string,
+    quote: { status: string; quoteAmountXof: number; quoteNote: string }
+  ) => {
+    if (!adminAuthorized) return;
+    const previous = adminCustomRequests;
+    setAdminCustomRequests((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, ...quote } : r))
+    );
+    try {
+      await updateCustomRequestQuoteInFirestore(requestId, quote);
+      setCustomRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, ...quote } : r))
+      );
+    } catch (error) {
+      setAdminCustomRequests(previous);
+      throw error;
+    }
+  };
   const openOrdersDrawer = (tab: 'orders' | 'favorites' | 'custom') => {
     setOrdersInitialTab(tab);
     setIsOrdersOpen(true);
@@ -1680,6 +1701,7 @@ export default function App() {
             onSeedDefaults={handleSeedDefaults}
             onUpdateOrderStatus={handleUpdateOrderStatus}
             onUpdateCustomStatus={handleUpdateCustomStatus}
+            onUpdateCustomQuote={handleUpdateCustomQuote}
           />
         </Suspense>
       )}

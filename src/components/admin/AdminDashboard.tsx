@@ -30,6 +30,7 @@ interface AdminDashboardProps {
   onSeedDefaults: () => Promise<void>;
   onUpdateOrderStatus: (orderId: string, status: string) => Promise<void>;
   onUpdateCustomStatus: (requestId: string, status: string) => Promise<void>;
+  onUpdateCustomQuote: (requestId: string, quote: { status: string; quoteAmountXof: number; quoteNote: string }) => Promise<void>;
 }
 
 const NAV_ITEMS: Array<{
@@ -78,6 +79,7 @@ export function AdminDashboard({
   onSeedDefaults,
   onUpdateOrderStatus,
   onUpdateCustomStatus,
+  onUpdateCustomQuote,
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [startInForm, setStartInForm] = useState(false);
@@ -309,8 +311,10 @@ export function AdminDashboard({
               {tab === 'custom' && (
                 <AdminCustom
                   requests={adminCustomRequests}
+                  currency={currency}
                   onNotify={setFeedback}
                   onUpdateStatus={onUpdateCustomStatus}
+                  onUpdateQuote={onUpdateCustomQuote}
                 />
               )}
             </div>

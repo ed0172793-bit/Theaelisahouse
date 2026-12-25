@@ -259,3 +259,66 @@ export const STATUS_TONE_CLASSES: Record<ReturnType<typeof getStatusTone>, strin
   rose: 'bg-[#FBE9EF] text-[#9F3E60] border-[#E2BCC9]',
   neutral: 'bg-[#F1ECEE] text-[#705660] border-[#E3D8DC]',
 };
+
+
+export function formatMoneyXof(amountXof: number): string {
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(amountXof)) + ' FCFA';
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function openPrintableDocument(title: string, subtitle: string, bodyHtml: string): void {
+  const win = window.open('', '_blank', 'width=900,height=1000');
+  if (!win) {
+    alert('Autorisez les fenêtres pop-up pour exporter le PDF.');
+    return;
+  }
+  const html = `<!doctype html>
+  <html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>${escapeHtml(title)}</title>
+    <style>
+      *{box-sizing:border-box} body{font-family:Georgia,'Times New Roman',serif;color:#35232A;margin:0;padding:32px;background:#fff}
+      .brand{font-size:28px;margin:0}.muted{color:#705660}.top{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;border-bottom:1px solid #E8D5DB;padding-bottom:20px;margin-bottom:24px}
+      .badge{display:inline-block;padding:6px 12px;border:1px solid #E8D5DB;border-radius:999px;background:#FBE9EF;font-size:12px}
+      h1{font-size:24px;margin:0 0 6px 0} h2{font-size:14px;margin:0 0 10px 0;text-transform:uppercase;letter-spacing:.08em;color:#705660}
+      .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0}
+      .card{border:1px solid #E8D5DB;border-radius:16px;padding:16px;background:#FDF8F9}
+      table{width:100%;border-collapse:collapse;margin-top:10px} th,td{padding:10px 8px;border-bottom:1px solid #E8D5DB;text-align:left;font-size:13px;vertical-align:top}
+      th{color:#705660;font-weight:600} .right{text-align:right}.total{font-size:18px;font-weight:700}
+      .footer{margin-top:28px;padding-top:16px;border-top:1px solid #E8D5DB;font-size:12px;color:#705660;line-height:1.6}
+      @media print{body{padding:10mm}.no-print{display:none}}
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div>
+        <p class="brand">Theaelisahouse</p>
+        <p class="muted" style="margin:6px 0 0 0">Atelier crochet artisanal · Dakar, Sénégal</p>
+        <p class="muted" style="margin:4px 0 0 0">WhatsApp : +221 70 931 75 32</p>
+      </div>
+      <div style="text-align:right">
+        <h1>${escapeHtml(title)}</h1>
+        <p class="muted" style="margin:0">${escapeHtml(subtitle)}</p>
+      </div>
+    </div>
+    ${bodyHtml}
+    <div class="footer">
+      <p style="margin:0">Theaelisahouse — créations au crochet faites main.</p>
+      <p style="margin:6px 0 0 0">Merci pour votre confiance.</p>
+    </div>
+    <script>window.onload = function(){ window.print(); };</script>
+  </body>
+  </html>`;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}

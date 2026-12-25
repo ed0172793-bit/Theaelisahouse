@@ -286,6 +286,8 @@ service cloud.firestore {
         'email',
         'details',
         'image',
+        'quoteAmountXof',
+        'quoteNote',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -303,6 +305,8 @@ service cloud.firestore {
       isValidEmail(data.email) &&
       isValidString(data.details, 1, 1500) &&
       (!data.keys().hasAll(['image']) || isValidString(data.image, 0, 400000)) &&
+      (!data.keys().hasAll(['quoteAmountXof']) || ((data.quoteAmountXof is int || data.quoteAmountXof is float) && data.quoteAmountXof >= 0 && data.quoteAmountXof <= 50000000)) &&
+      (!data.keys().hasAll(['quoteNote']) || isValidString(data.quoteNote, 0, 800)) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -388,7 +392,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quoteAmountXof', 'quoteNote', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(requestId);
     }
   }
